@@ -30,7 +30,25 @@ try (Connection conexion = cn.Connect();
 }
 ```
 
-**Buscar y mapear filas**
+**Listar registros**
+
+```java
+List<Asistencias> asistencias = new ArrayList<>();
+String sql = "SELECT id, alumno_id, curso_id, fecha, estado FROM asistencias";
+try (Connection conexion = cn.Connect();
+     PreparedStatement ps = conexion.prepareStatement(sql)) {
+    try (ResultSet rs = ps.executeQuery()) {
+        while (rs.next()) {
+            asistencias.add(mapAsistencia(rs));
+        }
+    }
+}
+return asistencias;
+```
+
+`mapAsistencia` representa un método privado que construye un DTO leyendo las columnas de la fila actual. Una lista sin coincidencias se devuelve vacía.
+
+**Buscar un registro por identificador**
 
 ```java
 String sql = "SELECT id, alumno_id, curso_id, fecha, estado FROM asistencias WHERE id = ?";
@@ -39,28 +57,64 @@ try (Connection conexion = cn.Connect();
     ps.setInt(1, id);
     try (ResultSet rs = ps.executeQuery()) {
         if (rs.next()) {
-            Asistencias asistencia = new Asistencias();
-            asistencia.setId(rs.getString("id"));
-            asistencia.setIdAlumno(rs.getString("alumno_id"));
-            asistencia.setIdCurso(rs.getString("curso_id"));
-            asistencia.setFecha(rs.getDate("fecha").toLocalDate());
-            asistencia.setEstado(rs.getString("estado"));
-            return asistencia;
+            return mapAsistencia(rs);
         }
     }
 }
 return null;
 ```
 
-Para listar o buscar varios elementos, se crea una lista antes de ejecutar la consulta y se agrega un DTO por cada fila del `ResultSet`. Cuando varias consultas devuelven las mismas columnas, conviene centralizar el mapeo en un método privado para mantenerlo consistente.
+**Modificar un registro**
 
-**Modificar o eliminar**
+```java
+String sql = "UPDATE asistencias SET alumno_id = ?, curso_id = ?, fecha = ?, estado = ? WHERE id = ?";
+try (Connection conexion = cn.Connect();
+     PreparedStatement ps = conexion.prepareStatement(sql)) {
+    ps.setString(1, asistencia.getIdAlumno());
+    ps.setString(2, asistencia.getIdCurso());
+    ps.setDate(3, Date.valueOf(asistencia.getFecha()));
+    ps.setString(4, asistencia.getEstado());
+    ps.setInt(5, Integer.parseInt(asistencia.getId()));
+    int filasAfectadas = ps.executeUpdate();
+    return filasAfectadas > 0;
+}
+```
 
-Se usa una sentencia `UPDATE` o `DELETE` parametrizada y se comprueba el número de filas afectadas mediante el entero devuelto por `executeUpdate()`. Ese valor permite distinguir si se modificó o eliminó algún registro.
+El valor de `executeUpdate()` indica cuántas filas informó el controlador JDBC que fueron modificadas. Según el controlador y su configuración, actualizar una fila con los mismos valores puede informar cero; si se necesita distinguir ese caso de un ID inexistente, hay que hacer una comprobación explícita de existencia.
 
-**Comprobar existencia o contar**
+**Comprobar existencia**
 
-Para comprobar existencia, una consulta `SELECT 1 ... LIMIT 1` y `rs.next()` evita cargar una entidad completa. Para contar registros, se usa `SELECT COUNT(*)` y se lee el resultado numérico.
+```java
+String sql = "SELECT 1 FROM estudiantes WHERE id = ? LIMIT 1";
+try (Connection conexion = cn.Connect();
+     PreparedStatement ps = conexion.prepareStatement(sql)) {
+    ps.setInt(1, idAlumno);
+    try (ResultSet rs = ps.executeQuery()) {
+        return rs.next();
+    }
+}
+```
+
+Seleccionar la constante `1` y limitar a una fila permite comprobar existencia sin recuperar todos los campos del registro.
+
+**Contar registros**
+
+```java
+String sql = "SELECT COUNT(*) FROM asistencias WHERE alumno_id = ? AND curso_id = ?";
+try (Connection conexion = cn.Connect();
+     PreparedStatement ps = conexion.prepareStatement(sql)) {
+    ps.setString(1, idAlumno);
+    ps.setString(2, idCurso);
+    try (ResultSet rs = ps.executeQuery()) {
+        if (rs.next()) {
+            return rs.getInt(1);
+        }
+    }
+}
+throw new SQLException("No se pudo contar las asistencias.");
+```
+
+Los criterios se parametrizan igual que en cualquier otra consulta y el `COUNT(*)` devuelve el total como un valor escalar.
 
 **Combinar tablas o filtros opcionales**
 
