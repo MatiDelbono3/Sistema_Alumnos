@@ -103,8 +103,7 @@ public int ContarAlumnosInscriptos(int idCurso, List<String> estados) throws SQL
         }
     }
 
-    public boolean existeOtraInscripcionActiva(
-            int idAlumno, int idCurso, int idInscripcion, List<String> estadosActivos) throws SQLException {
+    public boolean existeOtraInscripcionActiva(int idAlumno, int idCurso, int idInscripcion, List<String> estadosActivos) throws SQLException {
         String placeholders = String.join(",", java.util.Collections.nCopies(estadosActivos.size(), "?"));
         String sql = "SELECT 1 FROM inscripciones WHERE estudiante_id = ? AND curso_id = ? AND id <> ? "
                 + "AND estado IN (" + placeholders + ") LIMIT 1";

@@ -64,9 +64,7 @@ public class AlumnoDAO {
              PreparedStatement ps = ( conexion.prepareStatement(Sql)))
         {
 
-
             ps.setInt(1, Id);
-
             try (ResultSet rs = ps.executeQuery()) {
                 return rs.next();
             }
