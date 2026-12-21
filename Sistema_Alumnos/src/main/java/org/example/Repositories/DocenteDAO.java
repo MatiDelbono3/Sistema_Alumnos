@@ -3,17 +3,12 @@ import org.example.Connections.Connections;
 import org.example.DTO.Alumnos;
 import org.example.DTO.Cursos;
 import org.example.DTO.Docentes;
-import org.example.DTO.Inscripciones;
 
-import javax.swing.*;
 import java.sql.*;
-import java.util.Date;
 import java.util.ArrayList;
 import java.util.List;
 public class DocenteDAO {
     private final Connections cn=new Connections();
-    InscripcionDAO cursoDAO=new InscripcionDAO();
-    Inscripciones inscripcion=new Inscripciones();
     private static final String COLUMNAS_DOCENTE =
             "Id, Nombre, Apellido, Correo_electronico, Fecha_nacimiento, Fecha_Contratacion, Activo";
     private Docentes mapearDocente(ResultSet rs) throws SQLException {
@@ -27,7 +22,7 @@ public class DocenteDAO {
         docente.setActivo(rs.getBoolean("Activo"));
         return docente;
     }
-    public boolean insertarDocentes(Docentes docente ){
+    public boolean insertarDocentes(Docentes docente ) throws SQLException {
         String Sql="insert into docentes (Nombre, Apellido, Correo_electronico, Fecha_nacimiento, Fecha_Contratacion, Activo) VALUES (?, ?, ?, ?, ?, ?)";
         try (Connection conexion= cn.Connect();
              PreparedStatement ps = ((Connection) conexion).prepareStatement(Sql)){
@@ -38,12 +33,8 @@ public class DocenteDAO {
             ps.setDate(5, new java.sql.Date(docente.getFecha_contratacion().getTime()));
             ps.setBoolean(6, docente.isActivo());
             int n=ps.executeUpdate();
-            System.out.println("Número de filas afectadas: " + n);
             return n > 0;
-        } catch (SQLException e) {
-            JOptionPane.showMessageDialog(null, "Error al registrar el docente: " + e.getMessage());
         }
-        return false;
     }
     public List<Docentes> ListarDocentes() throws SQLException {
         List<Docentes>ListaDocentes=new ArrayList<>();
@@ -54,8 +45,6 @@ public class DocenteDAO {
             while (rs.next()){
                 ListaDocentes.add(mapearDocente(rs));
             }
-        } catch (SQLException exc){
-            JOptionPane.showMessageDialog(null, "Error al listar docentes: " + exc.getMessage());
         }
         return ListaDocentes;
     }
@@ -82,24 +71,19 @@ public class DocenteDAO {
             while (rs.next()){
                 ListaDocentes.add(mapearDocente(rs));
             }
-        } catch (SQLException exc){
-            JOptionPane.showMessageDialog(null, "Error al buscar docentes por nombre");
         }
         return ListaDocentes;
     }
-    public boolean existeCorreo(String correo){
+    public boolean existeCorreo(String correo) throws SQLException {
         String Sql="Select * from docentes WHERE Correo_electronico= ? LIMIT 1 ";
         try (Connection conexion= cn.Connect();
              PreparedStatement ps = ( conexion.prepareStatement(Sql))){
             ps.setString(1, correo);
             ResultSet rs=ps.executeQuery();
             return rs.next();
-        } catch (SQLException exc){
-            JOptionPane.showMessageDialog(null, "Error al verificar la existencia del docente");
         }
-        return false;
     }
-    public boolean existeDocente(String Id){
+    public boolean existeDocente(String Id) throws SQLException {
         String Sql="Select 1 from docentes WHERE Id= ? LIMIT 1 ";
         try (Connection conexion= cn.Connect();
              PreparedStatement ps = ( conexion.prepareStatement(Sql)))
@@ -112,47 +96,38 @@ public class DocenteDAO {
                 return rs.next();
             }
 
-        } catch (SQLException exc) {
-            JOptionPane.showMessageDialog(null, "Error al verificar alumno: " + exc.getMessage());
-            return false;
         }
     }
-    public List<Cursos> CursosAsignados(String idDocente){
+    public List<Cursos> CursosAsignados(String idDocente) throws SQLException {
         List<Cursos>CursosAsignados=new ArrayList<>();
-        String Sql="SELECT \n" +
-                "FROM cursos\n" +
-                "WHERE estado = 'ACTIVO'\n" +
-                "  AND docente_id = ?\n";
+        String Sql="SELECT id, nombre_curso, nivel, cupo_maximo FROM cursos WHERE docente_id = ?";
 
         try (Connection conexion= cn.Connect();
              PreparedStatement ps = ( conexion.prepareStatement(Sql))){
-            ps.setString(1, String.valueOf(idDocente));
-            ResultSet rs=ps.executeQuery();
-        } catch (SQLException e) {
-            throw new RuntimeException(e);
+            ps.setString(1, idDocente);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Cursos curso = new Cursos();
+                    curso.setId(rs.getString("id"));
+                    curso.setNombre_curso(rs.getString("nombre_curso"));
+                    curso.setNivel(rs.getString("nivel"));
+                    curso.setCupo_Maximo(rs.getInt("cupo_maximo"));
+                    CursosAsignados.add(curso);
+                }
+            }
         }
         return CursosAsignados;
     }
 
-    public boolean editarCorreo(String nuevoCorreo, String idDocente){
+    public boolean editarCorreo(String nuevoCorreo, String idDocente) throws SQLException {
         String sql ="update docentes set Correo_electronico = ? where Id= ?";
         try (Connection conexion= cn.Connect();
              PreparedStatement ps = (conexion.prepareStatement(sql))){
             ps.setString(1, nuevoCorreo);
             ps.setString(2, idDocente);
-            System.out.println("Intentando actualizar Docente: " + idDocente + " con Correo: " + nuevoCorreo);
             int filasAfectadas=ps.executeUpdate();
-            if (filasAfectadas > 0){
-                System.out.println("modificacion realizada con exito");
-                return true;
-            }
-            else {
-                System.out.println("Error al realizar la modificacion");
-            }
-        } catch (SQLException exception){
-            System.err.println("Error SQL en editarCorreo:" + exception.getMessage());
+            return filasAfectadas > 0;
         }
-        return false;
     }
     public List<Docentes>ListarActivos() throws SQLException {
         List<Docentes>ListaDocentes=new ArrayList<>();
@@ -163,34 +138,16 @@ public class DocenteDAO {
              while (rs.next()){
                  ListaDocentes.add(mapearDocente(rs));
             }
-        } catch (SQLException exc){
-            JOptionPane.showMessageDialog(null, "Error al listar docentes activos");
         }
         return ListaDocentes;
     }
     public boolean eliminarDocente(String id) throws SQLException {
 
-        String sqlCur="delete from cursos where Id=?";
-        String sqlAlu="delete from docentes where Id=?";
-        try (Connection conexion =cn.Connect()){
-            PreparedStatement psI=(conexion.prepareStatement(sqlCur));
-            psI.setString(1, id);
-            psI.executeUpdate();
-
-            PreparedStatement psA=(conexion.prepareStatement(sqlAlu));
-            psA.setString(1, id);
-            int filasAfectadas= psA.executeUpdate();
-
-            if (filasAfectadas > 0 ){
-                System.out.println("Docente eliminado con éxito");
-                return true;
-            }
-            else {
-                System.out.println("error al eliminar el docente");
-                return false;
-            }
-        } catch (SQLException excepcion) {
-            throw new RuntimeException(excepcion);
+        String sql="delete from docentes where Id=?";
+        try (Connection conexion =cn.Connect();
+             PreparedStatement ps=conexion.prepareStatement(sql)) {
+            ps.setString(1, id);
+            return ps.executeUpdate() > 0;
         }
     }
 

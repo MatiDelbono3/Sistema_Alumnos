@@ -1,5 +1,6 @@
 package org.example.DTO;
 import java.time.LocalDate;
+import java.math.BigDecimal;
 
 public class Inscripciones {
     private String id;
@@ -7,6 +8,7 @@ public class Inscripciones {
     private String id_Curso;
     private LocalDate fechaInscripcion;
     private String estado;
+    private BigDecimal notaExamen;
 
     public String getId() {
         return id;
@@ -16,12 +18,16 @@ public class Inscripciones {
         this.id = String.valueOf(id);
     }
 
+    public void setId(String id) {
+        this.id = id;
+    }
+
     public String getId_Alumno() {
         return id_Alumno;
     }
 
     public void setId_Alumno(String id_Alumno) {
-        this.id_Alumno = String.valueOf(Integer.parseInt(id_Alumno));
+        this.id_Alumno = id_Alumno;
     }
 
     public String getId_Curso() {
@@ -29,7 +35,7 @@ public class Inscripciones {
     }
 
     public void setId_Curso(String id_Curso) {
-        this.id_Curso = String.valueOf(Integer.parseInt(id_Curso));
+        this.id_Curso = id_Curso;
     }
 
     public LocalDate getFechaInscripcion() {
@@ -46,5 +52,13 @@ public class Inscripciones {
 
     public void setEstado(String estado) {
         this.estado = estado;
+    }
+
+    public BigDecimal getNotaExamen() {
+        return notaExamen;
+    }
+
+    public void setNotaExamen(BigDecimal notaExamen) {
+        this.notaExamen = notaExamen;
     }
 }

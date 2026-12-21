@@ -3,7 +3,9 @@ package org.example.View;
 import org.example.DTO.Alumnos;
 import org.example.DTO.Cursos;
 import org.example.DTO.Inscripciones;
+import org.example.DTO.ResultadoAcademico;
 import org.example.DTO.Usuarios;
+import org.example.Enums.EstadoInscripcion;
 import org.example.Services.AlumnoService;
 import org.example.Services.CursoService;
 import org.example.Services.InscripcionService;
@@ -14,10 +16,6 @@ import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.sql.SQLException;
-import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
-import java.time.format.DateTimeParseException;
-import java.time.format.ResolverStyle;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -37,11 +35,13 @@ public class RegistroInscripciones extends JFrame {
     private JComboBox<Alumnos> IdAlumnoTxt;
     private JComboBox<Cursos> IdCursoTxt;
     private JTextField FechaInscripcionTxt;
-    private JTextField EstadoTxt;
+    private JTextField NotaExamenTxt;
+    private JLabel labelNotaExamen;
+    private JComboBox<EstadoInscripcion> EstadoCombo;
     private JTextField InscripcionAEliminarTxt;
-    private JTextField NuevoEstadoTxt;
-    private JTextField IdCursoABuscarTxt;
-    private JTextField IdAlumnoABuscarTxt;
+    private JComboBox<EstadoInscripcion> NuevoEstadoCombo;
+    private JComboBox<Cursos> CursoABuscarCombo;
+    private JComboBox<Alumnos> AlumnoABuscarCombo;
     private JTable TablaInscripciones;
     private final List<Alumnos> alumnosDisponibles = new ArrayList<>();
     private final List<Cursos> cursosDisponibles = new ArrayList<>();
@@ -111,13 +111,16 @@ public class RegistroInscripciones extends JFrame {
         JLabel labelnuevoEstado=new JLabel("Nuevo estado");
         labelnuevoEstado.setFont(new Font("Arial", Font.BOLD, 14));
         labelnuevoEstado.setVisible(false);
+        labelNotaExamen = new JLabel("Nota del examen (opcional, 1 a 10)");
+        labelNotaExamen.setFont(new Font("Arial", Font.BOLD, 14));
+        labelNotaExamen.setVisible(false);
         JLabel labelInscripcionAEliminar=new JLabel("Inscripción a eliminar");
         labelInscripcionAEliminar.setFont(new Font("Arial", Font.BOLD, 14));
 
-        JLabel labelCursoABuscar=new JLabel("Id  curso a buscar");
+        JLabel labelCursoABuscar=new JLabel("Curso a buscar");
         labelCursoABuscar.setFont(new Font("Arial", Font.BOLD, 14));
 
-        JLabel labelAlumnoABuscar=new JLabel("Id  alumno a buscar");
+        JLabel labelAlumnoABuscar=new JLabel("Alumno a buscar");
         labelAlumnoABuscar.setFont(new Font("Arial", Font.BOLD, 14));
         JComboBox<String> comboBuscar = new JComboBox<>();
         comboBuscar.addItem("Inscripciones por Alumno");
@@ -130,18 +133,49 @@ public class RegistroInscripciones extends JFrame {
         IdTxt=new JTextField(10);
         IdAlumnoTxt = new JComboBox<>(alumnosDisponibles.toArray(new Alumnos[0]));
         IdCursoTxt = new JComboBox<>(cursosDisponibles.toArray(new Cursos[0]));
+        IdAlumnoTxt.setSelectedIndex(-1);
+        IdCursoTxt.setSelectedIndex(-1);
         configurarRenderizadores();
         FechaInscripcionTxt=new JTextField(10);
-        EstadoTxt = new JTextField(10);
-        NuevoEstadoTxt=new JTextField(10);
+        NotaExamenTxt = new JTextField(10);
+        NotaExamenTxt.setVisible(false);
+        EstadoCombo = new JComboBox<>(EstadoInscripcion.values());
+        EstadoCombo.setSelectedIndex(-1);
+        NuevoEstadoCombo = new JComboBox<>(EstadoInscripcion.values());
+        NuevoEstadoCombo.setSelectedIndex(-1);
         InscripcionAEliminarTxt=new JTextField(10);
-        IdCursoABuscarTxt=new JTextField(10);
-        IdAlumnoABuscarTxt=new JTextField(10);
-        NuevoEstadoTxt.setVisible(false);
-        IdCursoABuscarTxt.setVisible(false);
+        CursoABuscarCombo = new JComboBox<>(cursosDisponibles.toArray(new Cursos[0]));
+        CursoABuscarCombo.setRenderer(new DefaultListCellRenderer() {
+            @Override
+            public Component getListCellRendererComponent(
+                    JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus) {
+                super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
+                if (value instanceof Cursos) {
+                    setText(((Cursos) value).getNombre_curso());
+                }
+                return this;
+            }
+        });
+        CursoABuscarCombo.setSelectedIndex(-1);
+        AlumnoABuscarCombo = new JComboBox<>(alumnosDisponibles.toArray(new Alumnos[0]));
+        AlumnoABuscarCombo.setRenderer(new DefaultListCellRenderer() {
+            @Override
+            public Component getListCellRendererComponent(
+                    JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus) {
+                super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
+                if (value instanceof Alumnos) {
+                    setText(formatoAlumnoBusqueda((Alumnos) value));
+                }
+                return this;
+            }
+        });
+        AlumnoABuscarCombo.setSelectedIndex(-1);
+        comboBuscar.setSelectedIndex(-1);
+        NuevoEstadoCombo.setVisible(false);
+        CursoABuscarCombo.setVisible(false);
         labelCursoABuscar.setVisible(false);
-        IdAlumnoABuscarTxt.setVisible(true);
-        labelAlumnoABuscar.setVisible(true);
+        AlumnoABuscarCombo.setVisible(false);
+        labelAlumnoABuscar.setVisible(false);
 
 
 
@@ -186,15 +220,17 @@ public class RegistroInscripciones extends JFrame {
         PanelRegistro.add(labelFechaInscripcion);
         PanelRegistro.add(FechaInscripcionTxt);
         PanelRegistro.add(labelEstado);
-        PanelRegistro.add(EstadoTxt);
+        PanelRegistro.add(EstadoCombo);
         PanelRegistro.add(labelnuevoEstado);
-        PanelRegistro.add(NuevoEstadoTxt);
+        PanelRegistro.add(NuevoEstadoCombo);
+        PanelRegistro.add(labelNotaExamen);
+        PanelRegistro.add(NotaExamenTxt);
         PanelRegistro.add(new JLabel("Buscar por"));
         PanelRegistro.add(comboBuscar);
         PanelRegistro.add(labelCursoABuscar);
-        PanelRegistro.add(IdCursoABuscarTxt);
+        PanelRegistro.add(CursoABuscarCombo);
         PanelRegistro.add(labelAlumnoABuscar);
-        PanelRegistro.add(IdAlumnoABuscarTxt);
+        PanelRegistro.add(AlumnoABuscarCombo);
         PanelRegistro.add(botonRegistroInscripcion);
         PanelRegistro.add(botonModificarInscripcion);
         PanelRegistro.add(botonEliminarInscripcion);
@@ -217,20 +253,21 @@ public class RegistroInscripciones extends JFrame {
         // Estilos de texto
         IdTxt.setBorder(BorderFactory.createLineBorder(Color.GRAY));
         FechaInscripcionTxt.setBorder(BorderFactory.createLineBorder(Color.GRAY));
-        EstadoTxt.setBorder(BorderFactory.createLineBorder(Color.GRAY));
-        NuevoEstadoTxt.setBorder(BorderFactory.createLineBorder(Color.GRAY));
+        EstadoCombo.setBorder(BorderFactory.createLineBorder(Color.GRAY));
+        NuevoEstadoCombo.setBorder(BorderFactory.createLineBorder(Color.GRAY));
         InscripcionAEliminarTxt.setBorder(BorderFactory.createLineBorder(Color.GRAY));
-        IdCursoABuscarTxt.setBorder(BorderFactory.createLineBorder(Color.GRAY));
-        IdAlumnoABuscarTxt.setBorder(BorderFactory.createLineBorder(Color.GRAY));
+        CursoABuscarCombo.setBorder(BorderFactory.createLineBorder(Color.GRAY));
 
         comboBuscar.addActionListener(e -> {
-            String opcion = String.valueOf(comboBuscar.getSelectedItem());
+            String opcion = (String) comboBuscar.getSelectedItem();
             boolean buscarPorAlumno = Objects.equals(opcion, "Inscripciones por Alumno")
                     || Objects.equals(opcion, "Cursos por Alumno");
+            boolean buscarPorCurso = Objects.equals(opcion, "Inscripciones por Curso")
+                    || Objects.equals(opcion, "Alumnos por curso");
             labelAlumnoABuscar.setVisible(buscarPorAlumno);
-            IdAlumnoABuscarTxt.setVisible(buscarPorAlumno);
-            labelCursoABuscar.setVisible(!buscarPorAlumno);
-            IdCursoABuscarTxt.setVisible(!buscarPorAlumno);
+            AlumnoABuscarCombo.setVisible(buscarPorAlumno);
+            labelCursoABuscar.setVisible(buscarPorCurso);
+            CursoABuscarCombo.setVisible(buscarPorCurso);
             PanelRegistro.revalidate();
             PanelRegistro.repaint();
         });
@@ -238,47 +275,13 @@ public class RegistroInscripciones extends JFrame {
             @Override
             public void actionPerformed(ActionEvent e) {
                 Alumnos alumnoSeleccionado = (Alumnos) IdAlumnoTxt.getSelectedItem();
-                if (alumnoSeleccionado == null){
-                    JOptionPane.showMessageDialog(null, "Seleccione un alumno.", "Error", JOptionPane.ERROR_MESSAGE);
-                    return;
-                }
                 Cursos cursoSeleccionado = (Cursos) IdCursoTxt.getSelectedItem();
-                if (cursoSeleccionado == null){
-                    JOptionPane.showMessageDialog(null, "Seleccione un curso.", "Error", JOptionPane.ERROR_MESSAGE);
-                    return;
-                }
-                if (FechaInscripcionTxt.getText().isBlank()){
-                    JOptionPane.showMessageDialog(null, "Ingrese la fecha de inscripción.", "Error", JOptionPane.ERROR_MESSAGE);
-                    return;
-                }
-                if (EstadoTxt.getText().isBlank()){
-                    JOptionPane.showMessageDialog(null, "Ingrese el estado.", "Error", JOptionPane.ERROR_MESSAGE);
-                    return;
-                }
-                LocalDate fechaInscripcion;
                 try {
-                    fechaInscripcion = parseFechaInscripcion(FechaInscripcionTxt.getText().trim());
-                } catch (DateTimeParseException ex) {
-                    JOptionPane.showMessageDialog(
-                            null,
-                            "Ingrese una fecha válida en formato dd/MM/aaaa o aaaa-MM-dd.",
-                            "Fecha inválida",
-                            JOptionPane.ERROR_MESSAGE);
-                    return;
-                }
-                try {
-                    inscripcion.setId_Alumno(alumnoSeleccionado.getId());
-                    inscripcion.setId_Curso(cursoSeleccionado.getId());
-                    inscripcion.setFechaInscripcion(fechaInscripcion);
-                    inscripcion.setEstado(EstadoTxt.getText());
-                    IS.insertarInscripciones(inscripcion);
-                } catch (NumberFormatException ex) {
-                    JOptionPane.showMessageDialog(
-                            RegistroInscripciones.this,
-                            "Ingrese un ID numérico válido.",
-                            "Error",
-                            JOptionPane.ERROR_MESSAGE);
-                    return;
+                    IS.insertarInscripciones(
+                            alumnoSeleccionado == null ? null : alumnoSeleccionado.getId(),
+                            cursoSeleccionado == null ? null : cursoSeleccionado.getId(),
+                            FechaInscripcionTxt.getText().trim(),
+                            estadoSeleccionado(EstadoCombo));
                 } catch (IllegalArgumentException ex) {
                     JOptionPane.showMessageDialog(
                             RegistroInscripciones.this, ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
@@ -311,53 +314,78 @@ public class RegistroInscripciones extends JFrame {
             if (!e.getValueIsAdjusting()) {
                 int FilaSeleccionada=TablaInscripciones.getSelectedRow();
                 if (FilaSeleccionada != -1 ){
-                    int IdInscripcionSeleccionada = Integer.parseInt(
-                            String.valueOf(TablaInscripciones.getValueAt(FilaSeleccionada, 0)));
-                    idInsccripcionSeleccionada.setText(String.valueOf(IdInscripcionSeleccionada));
-                    InscripcionAEliminarTxt.setText(String.valueOf(IdInscripcionSeleccionada));
-                    if (IdInscripcionSeleccionada > 0) {
-                        inscripcion.setId(IdInscripcionSeleccionada);
+                    FilaSeleccionada = TablaInscripciones.convertRowIndexToModel(FilaSeleccionada);
+                    String idInscripcionSeleccionada =
+                            String.valueOf(ModeloInscripcion.getValueAt(FilaSeleccionada, 0));
+                    idInsccripcionSeleccionada.setText(idInscripcionSeleccionada);
+                    InscripcionAEliminarTxt.setText(idInscripcionSeleccionada);
+                    if (!idInscripcionSeleccionada.isBlank() && esVistaInscripciones()) {
+                        inscripcion.setId(idInscripcionSeleccionada);
+                        if (ModeloInscripcion.getColumnCount() > 4) {
+                            NuevoEstadoCombo.setSelectedItem(EstadoInscripcion.desdeValor(
+                                    String.valueOf(ModeloInscripcion.getValueAt(FilaSeleccionada, 4))));
+                        }
+                        if (ModeloInscripcion.getColumnCount() > 5) {
+                            Object nota = ModeloInscripcion.getValueAt(FilaSeleccionada, 5);
+                            NotaExamenTxt.setText(nota == null ? "" : nota.toString());
+                        }
                         idInsccripcionSeleccionada.setVisible(true);
                         labelIdInscripcion.setVisible(true);
                         labelnuevoEstado.setVisible(true);
-                        NuevoEstadoTxt.setVisible(true);
+                        NuevoEstadoCombo.setVisible(true);
+                        labelNotaExamen.setVisible(true);
+                        NotaExamenTxt.setVisible(true);
                         PanelRegistro.revalidate();
                         PanelRegistro.repaint();
 
                     } else {
-                        JOptionPane.showMessageDialog(null, "Error al obtener el ID del curso");
+                        InscripcionAEliminarTxt.setText("");
+                        inscripcion.setId("");
+                        labelIdInscripcion.setVisible(false);
+                        idInsccripcionSeleccionada.setVisible(false);
+                        labelnuevoEstado.setVisible(false);
+                        NuevoEstadoCombo.setVisible(false);
+                        labelNotaExamen.setVisible(false);
+                        NotaExamenTxt.setVisible(false);
                     }
+                } else {
+                    InscripcionAEliminarTxt.setText("");
+                    idInsccripcionSeleccionada.setText("");
+                    inscripcion.setId("");
                 }
             }
         });
         botonModificarInscripcion.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
-                IdAlumnoTxt.setEnabled(false);
-                IdCursoTxt.setEnabled(false);
-                FechaInscripcionTxt.setEnabled(false);
-                labelnuevoEstado.setVisible(true);
-                NuevoEstadoTxt.setVisible(true);
                 int fila=TablaInscripciones.getSelectedRow();
-                if (fila==-1 ){
-                    JOptionPane.showMessageDialog(null, "Seleccione una inscripcion");
+                if (fila == -1 || !esVistaInscripciones()) {
+                    JOptionPane.showMessageDialog(
+                            RegistroInscripciones.this, "Seleccione una inscripción de la tabla.");
                     return;
                 }
-                String nuevoEstado= NuevoEstadoTxt.getText();
-                try{
-                    if (nuevoEstado.equalsIgnoreCase("")){
-                        JOptionPane.showMessageDialog(null, "El nuevo estado debe ingresarse");
-                        return;
-                    }
-                } catch (HeadlessException ex) {
-                    throw new RuntimeException(ex);
-                }
-                inscripcion.setEstado((String.valueOf(nuevoEstado)));
-                JOptionPane.showMessageDialog(null, "inscripcion modificada con éxito");
+                inscripcion.setEstado(estadoSeleccionado(NuevoEstadoCombo));
                 try {
-                    IS.editarestado(inscripcion);
+                    IS.editarInscripcion(inscripcion, NotaExamenTxt.getText());
+                    JOptionPane.showMessageDialog(RegistroInscripciones.this, "Inscripción modificada con éxito");
+                } catch (IllegalArgumentException ex) {
+                    JOptionPane.showMessageDialog(
+                            RegistroInscripciones.this, ex.getMessage(), "Datos inválidos", JOptionPane.ERROR_MESSAGE);
+                    return;
                 } catch (SQLException ex) {
-                    throw new RuntimeException(ex);
+                    JOptionPane.showMessageDialog(
+                            RegistroInscripciones.this,
+                            "No se pudo modificar la inscripción: " + ex.getMessage(),
+                            "Error de base de datos",
+                            JOptionPane.ERROR_MESSAGE);
+                    return;
+                } catch (RuntimeException ex) {
+                    JOptionPane.showMessageDialog(
+                            RegistroInscripciones.this,
+                            "No se pudo modificar la inscripción: " + ex.getMessage(),
+                            "Error",
+                            JOptionPane.ERROR_MESSAGE);
+                    return;
                 }
                 ListarInscripciones();
                 limpiarDatosInscripcion();
@@ -367,26 +395,72 @@ public class RegistroInscripciones extends JFrame {
             }
         });
 
+        botonEliminarInscripcion.addActionListener(event -> {
+            String idInscripcion = InscripcionAEliminarTxt.getText().trim();
+            try {
+                IS.EliminarInscripcion(idInscripcion);
+                JOptionPane.showMessageDialog(
+                        RegistroInscripciones.this, "Inscripción eliminada con éxito");
+                ListarInscripciones();
+                TablaInscripciones.clearSelection();
+                InscripcionAEliminarTxt.setText("");
+                idInsccripcionSeleccionada.setText("");
+                inscripcion.setId("");
+                labelIdInscripcion.setVisible(false);
+                idInsccripcionSeleccionada.setVisible(false);
+                labelnuevoEstado.setVisible(false);
+                NuevoEstadoCombo.setVisible(false);
+                limpiarDatosInscripcion();
+            } catch (IllegalArgumentException ex) {
+                JOptionPane.showMessageDialog(
+                        RegistroInscripciones.this, ex.getMessage(), "No se pudo eliminar",
+                        JOptionPane.ERROR_MESSAGE);
+            } catch (SQLException ex) {
+                JOptionPane.showMessageDialog(
+                        RegistroInscripciones.this,
+                        "No se pudo eliminar la inscripción: " + ex.getMessage(),
+                        "Error de base de datos",
+                        JOptionPane.ERROR_MESSAGE);
+            } catch (RuntimeException ex) {
+                JOptionPane.showMessageDialog(
+                        RegistroInscripciones.this,
+                        "No se pudo eliminar la inscripción: " + ex.getMessage(),
+                        "Error",
+                        JOptionPane.ERROR_MESSAGE);
+            }
+        });
       botonBuscarInscripcion.addActionListener(new ActionListener() {
         @Override
         public void actionPerformed(ActionEvent e) {
             try {
                 String opcion = String.valueOf(comboBuscar.getSelectedItem());
                 if (Objects.equals(opcion, "Inscripciones por Curso")) {
-                    cargarTabla(IS.BuscarInscripcionesPorCurso(IdCursoABuscarTxt.getText()));
+                    Cursos curso = (Cursos) CursoABuscarCombo.getSelectedItem();
+                    cargarTabla(IS.BuscarInscripcionesPorCurso(curso == null ? null : curso.getId()));
                 } else if (Objects.equals(opcion, "Inscripciones por Alumno")) {
-                    cargarTabla(IS.BuscarInscripcionesPorAlumno(IdAlumnoABuscarTxt.getText()));
+                    Alumnos alumno = (Alumnos) AlumnoABuscarCombo.getSelectedItem();
+                    cargarTabla(IS.BuscarInscripcionesPorAlumno(alumno == null ? null : alumno.getId()));
                 } else if (Objects.equals(opcion, "Alumnos por curso")) {
-                    cargarTablaAlumnos(IS.BuscarAlumnosPorCurso(IdCursoABuscarTxt.getText()));
+                    Cursos curso = (Cursos) CursoABuscarCombo.getSelectedItem();
+                    cargarTablaAlumnos(IS.BuscarAlumnosPorCurso(curso == null ? null : curso.getId()));
                 } else {
-                    cargarTablaCursos(IS.BuscarCursosPorAlumno(IdAlumnoABuscarTxt.getText()));
+                    Alumnos alumno = (Alumnos) AlumnoABuscarCombo.getSelectedItem();
+                    cargarTablaCursos(IS.BuscarCursosPorAlumno(alumno == null ? null : alumno.getId()));
                 }
-            } catch (NumberFormatException ex) {
-                JOptionPane.showMessageDialog(null, "Ingrese un ID numérico válido.", "Error", JOptionPane.ERROR_MESSAGE);
             } catch (IllegalArgumentException ex) {
                 JOptionPane.showMessageDialog(null, ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
             } catch (SQLException ex) {
-                throw new RuntimeException(ex);
+                JOptionPane.showMessageDialog(
+                        RegistroInscripciones.this,
+                        "No se pudo completar la búsqueda: " + ex.getMessage(),
+                        "Error de base de datos",
+                        JOptionPane.ERROR_MESSAGE);
+            } catch (RuntimeException ex) {
+                JOptionPane.showMessageDialog(
+                        RegistroInscripciones.this,
+                        "No se pudo completar la búsqueda: " + ex.getMessage(),
+                        "Error",
+                        JOptionPane.ERROR_MESSAGE);
             }
         }
       });
@@ -423,99 +497,131 @@ public class RegistroInscripciones extends JFrame {
         return alumno.getNombre() + " " + alumno.getApellido() + " (ID: " + alumno.getId() + ")";
     }
 
+    private String formatoAlumnoBusqueda(Alumnos alumno) {
+        String nombreCompleto = alumno.getNombre() + " " + alumno.getApellido();
+        long coincidencias = alumnosDisponibles.stream()
+                .filter(otro -> nombreCompleto.equalsIgnoreCase(otro.getNombre() + " " + otro.getApellido()))
+                .count();
+        return coincidencias > 1 ? nombreCompleto + " (ID: " + alumno.getId() + ")" : nombreCompleto;
+    }
+
     private String formatoCurso(Cursos curso) {
         return curso.getNombre_curso() + " - " + curso.getNivel() + " (ID: " + curso.getId() + ")";
     }
-
-    static LocalDate parseFechaInscripcion(String fecha) {
-            try {
-                return LocalDate.parse(fecha);
-            } catch (DateTimeParseException ex) {
-                DateTimeFormatter formatoDiaMesAnio = DateTimeFormatter.ofPattern("d/M/uuuu")
-                        .withResolverStyle(ResolverStyle.STRICT);
-                return LocalDate.parse(fecha, formatoDiaMesAnio);
-            }
-        }
 
         private void ListarInscripciones()  {
             List<Inscripciones>ListaInscripciones= null;
             try {
                 ListaInscripciones = IS.ListarInscripciones();
             } catch (SQLException ex) {
-                throw new RuntimeException(ex);
+                JOptionPane.showMessageDialog(
+                        this,
+                        "No se pudieron cargar las inscripciones: " + ex.getMessage(),
+                        "Error de base de datos",
+                        JOptionPane.ERROR_MESSAGE);
+                return;
+            } catch (RuntimeException ex) {
+                JOptionPane.showMessageDialog(
+                        this,
+                        "No se pudieron cargar las inscripciones: " + ex.getMessage(),
+                        "Error",
+                        JOptionPane.ERROR_MESSAGE);
+                return;
             }
             cargarTabla(ListaInscripciones);
         }
 private void cargarTabla(List<Inscripciones> lista) {
     ModeloInscripcion.setColumnIdentifiers(
-            new String[]{"ID inscripción", "Alumno (ID)", "Curso (ID)", "Fecha inscripción", "Estado"});
+            new String[]{"ID inscripción", "Alumno", "Curso", "Fecha inscripción",
+                    "Estado administrativo", "Nota examen", "Estado académico"});
     ModeloInscripcion.setRowCount(0);
 
     for (Inscripciones i : lista) {
         ModeloInscripcion.addRow(new Object[]{
                 i.getId(),
-                nombreAlumnoConId(i.getId_Alumno()),
-                nombreCursoConId(i.getId_Curso()),
+                nombreAlumno(i.getId_Alumno()),
+                nombreCurso(i.getId_Curso()),
                 i.getFechaInscripcion(),
-                i.getEstado()
+                i.getEstado(),
+                i.getNotaExamen(),
+                InscripcionService.determinarEstadoAcademico(i.getNotaExamen())
         });
     }
 }
 
-    private String nombreAlumnoConId(String idAlumno) {
+    private String nombreAlumno(String idAlumno) {
         Alumnos alumno = alumnosPorId.get(idAlumno);
-        return alumno == null ? "ID: " + idAlumno : formatoAlumno(alumno);
+        return alumno == null ? "Alumno no encontrado" : alumno.getNombre() + " " + alumno.getApellido();
     }
 
-    private String nombreCursoConId(String idCurso) {
+    private String nombreCurso(String idCurso) {
         Cursos curso = cursosPorId.get(idCurso);
-        return curso == null ? "ID: " + idCurso : formatoCurso(curso);
+        return curso == null ? "Curso no encontrado" : curso.getNombre_curso();
     }
-    private void cargarTablaAlumnos(List<Alumnos> alumnos) {
+
+    private String estadoSeleccionado(JComboBox<EstadoInscripcion> combo) {
+        EstadoInscripcion estado = (EstadoInscripcion) combo.getSelectedItem();
+        return estado == null ? null : estado.getValor();
+    }
+
+    private void cargarTablaAlumnos(List<ResultadoAcademico> alumnos) {
         ModeloInscripcion.setColumnIdentifiers(
-                new String[]{"ID", "Nombre", "Apellido", "Correo"}
+                new String[]{"ID", "Nombre", "Apellido", "Correo", "Nota examen", "Estado académico"}
         );
 
         ModeloInscripcion.setRowCount(0);
 
-        for (Alumnos a : alumnos) {
+        for (ResultadoAcademico a : alumnos) {
             ModeloInscripcion.addRow(new Object[]{
-                    a.getId(),
-                    a.getNombre(),
-                    a.getApellido(),
-                    a.getCorreo_electronico()
+                    a.getIdAlumno(),
+                    a.getNombreAlumno(),
+                    a.getApellidoAlumno(),
+                    a.getCorreoAlumno(),
+                    a.getNotaExamen(),
+                    a.getEstadoAcademico()
             });
         }
     }
-    private void cargarTablaCursos(List<Cursos> cursos) {
+    private void cargarTablaCursos(List<ResultadoAcademico> cursos) {
         ModeloInscripcion.setColumnIdentifiers(
-                new String[]{"ID", "Curso", "Nivel", "CupoMaximo"}
+                new String[]{"ID", "Curso", "Nivel", "Cupo máximo", "Nota examen", "Estado académico"}
         );
 
         ModeloInscripcion.setRowCount(0);
 
-        for (Cursos c : cursos) {
+        for (ResultadoAcademico c : cursos) {
             ModeloInscripcion.addRow(new Object[]{
-                    c.getId(),
-                    c.getNombre_curso(),
+                    c.getIdCurso(),
+                    c.getNombreCurso(),
                     c.getNivel(),
-                    c.getCupo_Maximo()
+                    c.getCupoMaximo(),
+                    c.getNotaExamen(),
+                    c.getEstadoAcademico()
             });
         }
+    }
+
+    private boolean esVistaInscripciones() {
+        return ModeloInscripcion.getColumnCount() > 0
+                && "ID inscripción".equals(ModeloInscripcion.getColumnName(0));
     }
 
         private void limpiarDatosInscripcion(){
-            IdAlumnoTxt.setSelectedIndex(IdAlumnoTxt.getItemCount() > 0 ? 0 : -1);
-            IdCursoTxt.setSelectedIndex(IdCursoTxt.getItemCount() > 0 ? 0 : -1);
+            IdAlumnoTxt.setSelectedIndex(-1);
+            IdCursoTxt.setSelectedIndex(-1);
             FechaInscripcionTxt.setText("");
-            EstadoTxt.setText("");
+            EstadoCombo.setSelectedIndex(-1);
+            NuevoEstadoCombo.setSelectedIndex(-1);
+            NotaExamenTxt.setText("");
 
             IdAlumnoTxt.setEnabled(true);
             IdCursoTxt.setEnabled(true);
             FechaInscripcionTxt.setEnabled(true);
-            EstadoTxt.setEnabled(true);
+            EstadoCombo.setEnabled(true);
 
-            NuevoEstadoTxt.setVisible(false);
+            NuevoEstadoCombo.setVisible(false);
+            labelNotaExamen.setVisible(false);
+            NotaExamenTxt.setVisible(false);
         }
 
 

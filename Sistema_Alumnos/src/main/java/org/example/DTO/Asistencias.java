@@ -1,5 +1,4 @@
 package org.example.DTO;
-import java.sql.Date;
 import java.time.LocalDate;
 
 public class Asistencias {
@@ -37,8 +36,8 @@ public class Asistencias {
         return fecha;
     }
 
-    public void setFecha(Date fecha) {
-        this.fecha = fecha.toLocalDate();
+    public void setFecha(LocalDate fecha) {
+        this.fecha = fecha;
     }
 
     public String getEstado() {

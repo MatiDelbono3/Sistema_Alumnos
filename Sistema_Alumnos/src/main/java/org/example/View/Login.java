@@ -1,8 +1,6 @@
 package org.example.View;
 
-import org.example.Connections.Connections;
 import org.example.DTO.Usuarios;
-import org.example.Repositories.UsuarioDAO;
 import org.example.Services.UsuarioService;
 
 import javax.swing.*;
@@ -129,15 +127,26 @@ public class Login extends javax.swing.JFrame {
             @Override
             public void actionPerformed(ActionEvent e) {
                 String password=new String(PassTxt.getPassword());
-               Usuarios usuario=usuarioService.login(String.valueOf((UserTxt.getText())), password);
-               if (usuario.getUsuario() != null && usuario.getContrasena() != null){
-                   JOptionPane.showConfirmDialog(null, "Bienvenido al sistema");
+               try {
+                   Usuarios usuario=usuarioService.login(UserTxt.getText(), password);
+                   JOptionPane.showMessageDialog(Login.this, "Bienvenido al sistema");
                    MenuPrincipal menu=new MenuPrincipal();
                    menu.setVisible(true);
                    dispose();
-               }
-               else {
-                   JOptionPane.showMessageDialog( null, "no es posible ingresar al sistema");
+               } catch (IllegalArgumentException ex) {
+                   JOptionPane.showMessageDialog(Login.this, ex.getMessage(), "Error de acceso", JOptionPane.ERROR_MESSAGE);
+               } catch (java.sql.SQLException ex) {
+                   JOptionPane.showMessageDialog(
+                           Login.this,
+                           "No se pudo iniciar sesión: " + ex.getMessage(),
+                           "Error de base de datos",
+                           JOptionPane.ERROR_MESSAGE);
+               } catch (RuntimeException ex) {
+                   JOptionPane.showMessageDialog(
+                           Login.this,
+                           "No se pudo iniciar sesión: " + ex.getMessage(),
+                           "Error",
+                           JOptionPane.ERROR_MESSAGE);
                }
             }
 

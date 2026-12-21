@@ -2,7 +2,6 @@ package org.example.View;
 
 import org.example.DTO.Cursos;
 import org.example.DTO.Usuarios;
-import org.example.Repositories.CursoDAO;
 import org.example.Services.CursoService;
 
 import javax.swing.*;
@@ -19,6 +18,7 @@ public class RegistroCursos extends javax.swing.JFrame {
     CursoService CS=new CursoService();
     org.example.DTO.Cursos curso=new org.example.DTO.Cursos();
     DefaultTableModel ModeloCurso=new DefaultTableModel();
+    private boolean modificandoCupo;
 
     private JTextField IdTxt;
     private JTextField NombreTxt;
@@ -164,30 +164,28 @@ public class RegistroCursos extends javax.swing.JFrame {
         botonRegistroCurso.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
-                if (NombreTxt.getText().isBlank()){
-                    JOptionPane.showMessageDialog(null, "Ingrese el nombre.", "Error", JOptionPane.ERROR_MESSAGE);
+                try {
+                    CS.registrarCurso(NombreTxt.getText(), NivelTxt.getText(), CupoTxt.getText());
+                    JOptionPane.showMessageDialog(RegistroCursos.this, "Curso registrado con éxito");
+                } catch (IllegalArgumentException ex) {
+                    JOptionPane.showMessageDialog(
+                            RegistroCursos.this, ex.getMessage(), "Datos inválidos", JOptionPane.ERROR_MESSAGE);
+                    return;
+                } catch (SQLException ex) {
+                    JOptionPane.showMessageDialog(
+                            RegistroCursos.this,
+                            "No se pudo registrar el curso: " + ex.getMessage(),
+                            "Error de base de datos",
+                            JOptionPane.ERROR_MESSAGE);
+                    return;
+                } catch (RuntimeException ex) {
+                    JOptionPane.showMessageDialog(
+                            RegistroCursos.this,
+                            "No se pudo registrar el curso: " + ex.getMessage(),
+                            "Error",
+                            JOptionPane.ERROR_MESSAGE);
                     return;
                 }
-                if (NivelTxt.getText().isBlank()){
-                    JOptionPane.showMessageDialog(null, "Ingrese el nivel.", "Error", JOptionPane.ERROR_MESSAGE);
-                    return;
-                }
-                if (CupoTxt.getText().isBlank()){
-                    JOptionPane.showMessageDialog(null, "Ingrese el cupo.", "Error", JOptionPane.ERROR_MESSAGE);
-                    return;
-                }
-
-
-                curso.setNombre_curso(NombreTxt.getText());
-                curso.setNivel(NivelTxt.getText());
-                curso.setCupo_Maximo(Integer.parseInt(CupoTxt.getText()));
-
-
-                CS.registrarCurso(curso);
-
-                JOptionPane.showMessageDialog(
-                        null,
-                        "Curso registrado con éxito");
 
                 ListarCursos();
                 limpiarDatosCurso();
@@ -197,18 +195,28 @@ public class RegistroCursos extends javax.swing.JFrame {
             if (!e.getValueIsAdjusting()) {
                 int FilaSeleccionada=TablaCursos.getSelectedRow();
                 if (FilaSeleccionada != -1 ){
-                    int IdCursoSeleccionado= (int) TablaCursos.getValueAt(FilaSeleccionada, 0);
-                    idCursoSeleccionado.setText(String.valueOf(IdCursoSeleccionado));
-                    CursoAEliminarTxt.setText(String.valueOf(IdCursoSeleccionado));
-                    if (IdCursoSeleccionado > 0) {
-                        curso.setId(String.valueOf(IdCursoSeleccionado));
+                    int filaModelo = TablaCursos.convertRowIndexToModel(FilaSeleccionada);
+                    String idSeleccionado = String.valueOf(ModeloCurso.getValueAt(filaModelo, 0));
+                    try {
+                        if (Integer.parseInt(idSeleccionado) > 0) {
+                            curso.setId(idSeleccionado);
+                            idCursoSeleccionado.setText(idSeleccionado);
+                            CursoAEliminarTxt.setText(idSeleccionado);
+                        } else {
+                            throw new NumberFormatException();
+                        }
+                    } catch (NumberFormatException ex) {
+                        curso.setId("");
+                        idCursoSeleccionado.setText("");
+                        CursoAEliminarTxt.setText("");
+                        JOptionPane.showMessageDialog(
+                                RegistroCursos.this, "No se pudo obtener un ID válido para el curso.",
+                                "Selección inválida", JOptionPane.ERROR_MESSAGE);
+                        return;
+                    }
+                    if (!modificandoCupo) {
                         idCursoSeleccionado.setVisible(true);
                         labelIdCurso.setVisible(true);
-                        labelnuevoCupo.setVisible(true);
-                        NuevoCupoTxt.setVisible(true);
-
-                    } else {
-                        JOptionPane.showMessageDialog(null, "Error al obtener el ID del curso");
                     }
                 }
             }
@@ -216,78 +224,112 @@ public class RegistroCursos extends javax.swing.JFrame {
         botonModificarCurso.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
-                NombreTxt.setEnabled(false);
-                NivelTxt.setEnabled(false);
-                CupoTxt.setEnabled(false);
-                labelnuevoCupo.setVisible(true);
-                NuevoCupoTxt.setVisible(true);
                 int fila=TablaCursos.getSelectedRow();
                 if (fila==-1 ){
-                    JOptionPane.showMessageDialog(null, "Seleccione un curso");
+                    JOptionPane.showMessageDialog(
+                            RegistroCursos.this, "Seleccione un curso.", "Dato requerido",
+                            JOptionPane.WARNING_MESSAGE);
                     return;
                 }
-                int nuevoCupo= Integer.parseInt(NuevoCupoTxt.getText());
-                try{
-                    if (nuevoCupo <= 0){
-                        JOptionPane.showMessageDialog(null, "El cupo debe ser mayor a 0");
-                        return;
-                    }
-                } catch (HeadlessException ex) {
-                    throw new RuntimeException(ex);
+                if (!modificandoCupo) {
+                    modificandoCupo = true;
+                    NuevoCupoTxt.setText("");
+                    labelnuevoCupo.setVisible(true);
+                    NuevoCupoTxt.setVisible(true);
+                    botonModificarCurso.setText("Guardar cupo");
+                    NuevoCupoTxt.requestFocusInWindow();
+                    PanelRegistro.revalidate();
+                    PanelRegistro.repaint();
+                    return;
                 }
-                curso.setCupo_Maximo(Integer.parseInt(String.valueOf(nuevoCupo)));
-                JOptionPane.showMessageDialog(null, "curso modificado con éxito");
                 try {
-                    CS.editarCurso(curso);
+                    CS.editarCupo(curso.getId(), NuevoCupoTxt.getText().trim());
+                    JOptionPane.showMessageDialog(RegistroCursos.this, "Curso modificado con éxito");
                 } catch (SQLException ex) {
-                    throw new RuntimeException(ex);
+                    JOptionPane.showMessageDialog(
+                            RegistroCursos.this,
+                            "No se pudo modificar el curso: " + ex.getMessage(),
+                            "Error de base de datos",
+                            JOptionPane.ERROR_MESSAGE);
+                    return;
+                } catch (IllegalArgumentException ex) {
+                    JOptionPane.showMessageDialog(
+                            RegistroCursos.this, ex.getMessage(), "Datos inválidos", JOptionPane.ERROR_MESSAGE);
+                    return;
+                } catch (RuntimeException ex) {
+                    JOptionPane.showMessageDialog(
+                            RegistroCursos.this,
+                            "No se pudo modificar el curso: " + ex.getMessage(),
+                            "Error",
+                            JOptionPane.ERROR_MESSAGE);
+                    return;
                 }
                 ListarCursos();
                 limpiarDatosCurso();
 
                 labelIdCurso.setVisible(false);
                 idCursoSeleccionado.setVisible(false);
+                finalizarEdicionCupo(botonModificarCurso, labelnuevoCupo);
 
             }
         });
         botonEliminarCurso.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
-                if (CursoAEliminarTxt.getText().isEmpty()){
-                    JOptionPane.showMessageDialog(null, "Error al obtener el ID del curso");
-                    return;
+                try {
+                    curso.setId(CursoAEliminarTxt.getText());
+                    CS.eliminarCurso(curso);
+                    JOptionPane.showMessageDialog(RegistroCursos.this, "Curso eliminado con éxito");
+                    labelIdCurso.setVisible(false);
+                    idCursoSeleccionado.setVisible(false);
+                    ListarCursos();
+                } catch (SQLException | IllegalArgumentException ex) {
+                    JOptionPane.showMessageDialog(
+                            RegistroCursos.this, ex.getMessage(), "No se pudo eliminar", JOptionPane.ERROR_MESSAGE);
+                } catch (RuntimeException ex) {
+                    JOptionPane.showMessageDialog(
+                            RegistroCursos.this,
+                            "No se pudo eliminar el curso: " + ex.getMessage(),
+                            "Error",
+                            JOptionPane.ERROR_MESSAGE);
                 }
-                curso.setId((CursoAEliminarTxt.getText()));
-                CS.eliminarCurso(curso);
-                JOptionPane.showMessageDialog(null, "curso eliminado con éxito");
-                labelIdCurso.setVisible(false);
-                idCursoSeleccionado.setVisible(false);
-                ListarCursos();
             }
 
         });
         botonBuscarCurso.addActionListener(new ActionListener() {
                                                @Override
                                                public void actionPerformed(ActionEvent e) {
-                                                   if (CursoABuscarTxt.getText().isEmpty()){
-                                                       JOptionPane.showMessageDialog(null, "Error al obtener el ID del curso");
-                                                       return;
-                                                   }
                                                    CursoABuscarTxt.setVisible(true);
-                                                   curso.setId((CursoABuscarTxt.getText()));
-                                                   labelCursoABuscar.setVisible(true);
-
-                                                   idCursoSeleccionado.setText(String.valueOf(curso.getId()));
-                                                   Cursos encontrado = CS.BuscarCurso(curso);
-                                                   if (encontrado !=null){
+                                                   try {
+                                                       curso.setId(CursoABuscarTxt.getText());
+                                                       labelCursoABuscar.setVisible(true);
+                                                       idCursoSeleccionado.setText(curso.getId());
+                                                       Cursos encontrado = CS.BuscarCurso(curso);
                                                        NombreTxt.setText(encontrado.getNombre_curso());
                                                        NivelTxt.setText(encontrado.getNivel());
                                                        CupoTxt.setText(String.valueOf(encontrado.getCupo_Maximo()));
-                                                       JOptionPane.showMessageDialog(null, "curso encontrado correctamente");
-
-                                                   }
-                                                   else {
-                                                       JOptionPane.showMessageDialog(null, "curso NO encontrado");
+                                                       ModeloCurso.setRowCount(0);
+                                                       ModeloCurso.addRow(new Object[]{
+                                                               encontrado.getId(),
+                                                               encontrado.getNombre_curso(),
+                                                               encontrado.getNivel(),
+                                                               encontrado.getCupo_Maximo()
+                                                       });
+                                                       TablaCursos.setRowSelectionInterval(0, 0);
+                                                       JOptionPane.showMessageDialog(
+                                                               RegistroCursos.this, "Curso encontrado correctamente");
+                                                   } catch (SQLException | IllegalArgumentException ex) {
+                                                       JOptionPane.showMessageDialog(
+                                                               RegistroCursos.this,
+                                                               ex.getMessage(),
+                                                               "No se pudo buscar el curso",
+                                                               JOptionPane.ERROR_MESSAGE);
+                                                   } catch (RuntimeException ex) {
+                                                       JOptionPane.showMessageDialog(
+                                                               RegistroCursos.this,
+                                                               "No se pudo buscar el curso: " + ex.getMessage(),
+                                                               "Error",
+                                                               JOptionPane.ERROR_MESSAGE);
                                                    }
                                                }
                                            }
@@ -298,7 +340,16 @@ public class RegistroCursos extends javax.swing.JFrame {
         try {
             ListaCursos = CS.listarCursos();
         } catch (SQLException ex) {
-            throw new RuntimeException(ex);
+            JOptionPane.showMessageDialog(
+                    this,
+                    "No se pudieron cargar los cursos: " + ex.getMessage(),
+                    "Error de base de datos",
+                    JOptionPane.ERROR_MESSAGE);
+            return;
+        } catch (RuntimeException ex) {
+            JOptionPane.showMessageDialog(
+                    this, "No se pudieron cargar los cursos: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+            return;
         }
         ModeloCurso.setRowCount(0);
         ModeloCurso= (DefaultTableModel) TablaCursos.getModel();
@@ -323,6 +374,14 @@ public class RegistroCursos extends javax.swing.JFrame {
         CupoTxt.setEnabled(true);
 
         NuevoCupoTxt.setVisible(false);
+    }
+
+    private void finalizarEdicionCupo(JButton botonModificarCurso, JLabel labelNuevoCupo) {
+        modificandoCupo = false;
+        NuevoCupoTxt.setText("");
+        NuevoCupoTxt.setVisible(false);
+        labelNuevoCupo.setVisible(false);
+        botonModificarCurso.setText("Modificar Curso");
     }
 
 

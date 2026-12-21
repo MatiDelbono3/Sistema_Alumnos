@@ -9,8 +9,6 @@ import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.sql.SQLException;
-import java.text.ParseException;
-import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.List;
 
@@ -195,46 +193,36 @@ public class RegistroDocentes extends javax.swing.JFrame {
 botonRegistroDocentes.addActionListener(new ActionListener() {
         @Override
         public void actionPerformed(ActionEvent e) {
-            SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd");
-            dateFormat.setLenient(false);
-
-            Date fechaNacimiento, fechaContratacion;
-            if (NombreTxt.getText().isBlank()) {
-                JOptionPane.showMessageDialog(null, "Ingrese el nombre.", "Error", JOptionPane.ERROR_MESSAGE);
-                return;
-            }
-            if (ApellidoTxt.getText().isBlank()) {
-                JOptionPane.showMessageDialog(null, "Ingrese el apellido.", "Error", JOptionPane.ERROR_MESSAGE);
-                return;
-            }
-            if (CorreoTxt.getText().isBlank()) {
-                JOptionPane.showMessageDialog(null, "Ingrese el correo.", "Error", JOptionPane.ERROR_MESSAGE);
-                return;
-            }
-            try {
-                fechaNacimiento = dateFormat.parse(FechaNacimientoTxt.getText().trim());
-                fechaContratacion = dateFormat.parse(FechaContratacionTxt.getText().trim());
-            } catch (ParseException ex) {
-                JOptionPane.showMessageDialog(null, "Las fechas deben tener el formato YYYY-MM-DD.", "Error", JOptionPane.ERROR_MESSAGE);
-                return;
-            }
-            java.sql.Date sqlFechaNacimiento = new java.sql.Date(fechaNacimiento.getTime());
-            java.sql.Date sqlFechaContratacion = new java.sql.Date(fechaContratacion.getTime());
             Docentes docente = new Docentes();
             docente.setNombre(NombreTxt.getText());
             docente.setApellido(ApellidoTxt.getText());
-            docente.setFecha_nacimiento(sqlFechaNacimiento);
-            docente.setFecha_contratacion(sqlFechaContratacion);
             docente.setCorreo_electronico(CorreoTxt.getText());
             docente.setActivo(ActivoCheckBox.isSelected());
             try {
-                if (DS.CrearDocente(docente)) {
+                if (DS.CrearDocente(docente,
+                        FechaNacimientoTxt.getText().trim(),
+                        FechaContratacionTxt.getText().trim())) {
                     JOptionPane.showMessageDialog(null, "Docente registrado con éxito");
                 } else {
                     JOptionPane.showMessageDialog(null, "No se pudo registrar el docente, intente nuevamente");
                 }
+            } catch (IllegalArgumentException ex) {
+                JOptionPane.showMessageDialog(
+                        RegistroDocentes.this, ex.getMessage(), "Datos inválidos", JOptionPane.ERROR_MESSAGE);
             } catch (SQLException ex) {
-                throw new RuntimeException(ex);
+                JOptionPane.showMessageDialog(
+                        RegistroDocentes.this,
+                        "No se pudo registrar el docente: " + ex.getMessage(),
+                        "Error de base de datos",
+                        JOptionPane.ERROR_MESSAGE);
+                return;
+            } catch (RuntimeException ex) {
+                JOptionPane.showMessageDialog(
+                        RegistroDocentes.this,
+                        "No se pudo registrar el docente: " + ex.getMessage(),
+                        "Error",
+                        JOptionPane.ERROR_MESSAGE);
+                return;
             }
             ListarDocentes();
             limpiarDatosDocente();
@@ -254,17 +242,29 @@ botonEdicionDocentes.addActionListener(new ActionListener() {
                 return;
             }
             String nuevoCorreo = NuevoCorreoTxt.getText();
-            if (nuevoCorreo.isBlank()) {
-                JOptionPane.showMessageDialog(null, "Ingrese el nuevo correo");
-                return;
-            }
             int filaModelo = TablaDocentes.convertRowIndexToModel(fila);
             String idSeleccionado = ModeloDocente.getValueAt(filaModelo, 0).toString();
             boolean exito;
             try {
                 exito = DS.editarCorreo(nuevoCorreo, idSeleccionado);
+            } catch (IllegalArgumentException ex) {
+                JOptionPane.showMessageDialog(
+                        RegistroDocentes.this, ex.getMessage(), "Datos inválidos", JOptionPane.ERROR_MESSAGE);
+                return;
             } catch (SQLException ex) {
-                throw new RuntimeException(ex);
+                JOptionPane.showMessageDialog(
+                        RegistroDocentes.this,
+                        "No se pudo modificar el docente: " + ex.getMessage(),
+                        "Error de base de datos",
+                        JOptionPane.ERROR_MESSAGE);
+                return;
+            } catch (RuntimeException ex) {
+                JOptionPane.showMessageDialog(
+                        RegistroDocentes.this,
+                        "No se pudo modificar el docente: " + ex.getMessage(),
+                        "Error",
+                        JOptionPane.ERROR_MESSAGE);
+                return;
             }
             if (exito) {
                 JOptionPane.showMessageDialog(null, "Modificación realizada con éxito");
@@ -296,7 +296,23 @@ botonEliminacionDocentes.addActionListener(new ActionListener() {
                     JOptionPane.showMessageDialog(null, "Error al eliminar el docente");
                 }
             } catch (SQLException ex) {
-                throw new RuntimeException(ex);
+                JOptionPane.showMessageDialog(
+                        RegistroDocentes.this,
+                        "No se pudo eliminar el docente: " + ex.getMessage(),
+                        "Error de base de datos",
+                        JOptionPane.ERROR_MESSAGE);
+                return;
+            } catch (IllegalArgumentException ex) {
+                JOptionPane.showMessageDialog(
+                        RegistroDocentes.this, ex.getMessage(), "No se pudo eliminar", JOptionPane.ERROR_MESSAGE);
+                return;
+            } catch (RuntimeException ex) {
+                JOptionPane.showMessageDialog(
+                        RegistroDocentes.this,
+                        "No se pudo eliminar el docente: " + ex.getMessage(),
+                        "Error",
+                        JOptionPane.ERROR_MESSAGE);
+                return;
             }
             ListarDocentes();
             limpiarDatosDocente();
@@ -306,26 +322,9 @@ botonEliminacionDocentes.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
                 String idBusqueda = DocenteTxt.getText().trim();
-                if (idBusqueda.isEmpty()) {
-                    JOptionPane.showMessageDialog(null, "Ingrese el ID del docente.");
-                    return;
-                }
-
-                int idDocente;
-                try {
-                    idDocente = Integer.parseInt(idBusqueda);
-                } catch (NumberFormatException ex) {
-                    JOptionPane.showMessageDialog(null, "El ID debe ser un número entero.", "Error", JOptionPane.ERROR_MESSAGE);
-                    return;
-                }
 
                 try {
-                    Docentes docenteEncontrado = DS.ObtenerDocentePorId(idDocente);
-                    if (docenteEncontrado == null) {
-                        JOptionPane.showMessageDialog(null, "No se encontró un docente con ese ID.");
-                        return;
-                    }
-
+                    Docentes docenteEncontrado = DS.ObtenerDocentePorId(idBusqueda);
                     ModeloDocente.setRowCount(0);
                     ModeloDocente.addRow(new Object[]{
                             docenteEncontrado.getId(),
@@ -340,6 +339,12 @@ botonEliminacionDocentes.addActionListener(new ActionListener() {
                     JOptionPane.showMessageDialog(null, "Error al buscar el docente: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
                 } catch (IllegalArgumentException ex) {
                     JOptionPane.showMessageDialog(null, ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+                } catch (RuntimeException ex) {
+                    JOptionPane.showMessageDialog(
+                            RegistroDocentes.this,
+                            "No se pudo buscar el docente: " + ex.getMessage(),
+                            "Error",
+                            JOptionPane.ERROR_MESSAGE);
                 }
             }
         });
@@ -350,7 +355,19 @@ botonEliminacionDocentes.addActionListener(new ActionListener() {
             try {
                 ListaDocentes= DS.listarDocentes();
             } catch (SQLException ex) {
-                throw new RuntimeException(ex);
+                JOptionPane.showMessageDialog(
+                        this,
+                        "No se pudieron cargar los docentes: " + ex.getMessage(),
+                        "Error de base de datos",
+                        JOptionPane.ERROR_MESSAGE);
+                return;
+            } catch (RuntimeException ex) {
+                JOptionPane.showMessageDialog(
+                        this,
+                        "No se pudieron cargar los docentes: " + ex.getMessage(),
+                        "Error",
+                        JOptionPane.ERROR_MESSAGE);
+                return;
             }
             ModeloDocente.setRowCount(0);
             ModeloDocente= (DefaultTableModel) TablaDocentes.getModel();

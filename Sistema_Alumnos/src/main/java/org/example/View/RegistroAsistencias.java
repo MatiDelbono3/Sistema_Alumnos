@@ -3,221 +3,401 @@ package org.example.View;
 import org.example.DTO.Alumnos;
 import org.example.DTO.Asistencias;
 import org.example.DTO.Cursos;
-import org.example.DTO.Usuarios;
+import org.example.Enums.EstadoAsistencia;
+import org.example.Services.AlumnoService;
 import org.example.Services.AsistenciaService;
 import org.example.Services.CursoService;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
-import java.awt.event.ActionEvent;
-import java.awt.event.ActionListener;
-import java.sql.Date;
 import java.sql.SQLException;
+import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
-public class RegistroAsistencias extends javax.swing.JFrame {
-
-    Usuarios usuario = new Usuarios();
-    AsistenciaService AS = new AsistenciaService();
-    Cursos curso = new Cursos();
-    Asistencias asistencia= new Asistencias();
-    DefaultTableModel modeloAsistencias = new DefaultTableModel();
+public class RegistroAsistencias extends JFrame {
+    private final AsistenciaService asistenciaService = new AsistenciaService();
+    private final AlumnoService alumnoService = new AlumnoService();
+    private final CursoService cursoService = new CursoService();
+    private final DefaultTableModel modeloAsistencias = new DefaultTableModel(
+            new String[]{"ID", "Alumno", "Curso", "Fecha", "Estado"}, 0) {
+        @Override
+        public boolean isCellEditable(int row, int column) {
+            return false;
+        }
+    };
+    private final List<Alumnos> alumnos = new ArrayList<>();
+    private final List<Cursos> cursos = new ArrayList<>();
 
     private JTextField idTxt;
-    private JTextField idCursoTxt;
-    private JTextField idAlumnoTxt;
     private JTextField fechaTxt;
-    private JTextField estadoTxt;
-    private JTextField AsistenciaABuscarTxt;
+    private JTextField asistenciaABuscarTxt;
+    private JTextField fechaFiltroTxt;
+    private JComboBox<Alumnos> alumnoCombo;
+    private JComboBox<Cursos> cursoCombo;
+    private JComboBox<EstadoAsistencia> estadoCombo;
+    private JComboBox<Alumnos> alumnoFiltroCombo;
+    private JComboBox<Cursos> cursoFiltroCombo;
     private JTable tablaAsistencias;
 
     public RegistroAsistencias() {
         setTitle("Registro de Asistencias");
-        setSize(600, 500);
+        setSize(1100, 760);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
+        cargarAlumnosYCursos();
         initComponents();
         MenuNavigation.instalarVolverAlMenu(this);
+        listarAsistencias();
+    }
+
+    private void cargarAlumnosYCursos() {
+        try {
+            alumnos.addAll(alumnoService.listarAlumnos());
+            cursos.addAll(cursoService.listarCursos());
+        } catch (SQLException ex) {
+            JOptionPane.showMessageDialog(
+                    this,
+                    "No se pudieron cargar alumnos y cursos: " + ex.getMessage(),
+                    "Error de base de datos",
+                    JOptionPane.ERROR_MESSAGE);
+        }
     }
 
     private void initComponents() {
-        setLayout(new BorderLayout());
+        setLayout(new BorderLayout(8, 8));
 
-        // Panel para registro de asistencias
-        JPanel panelRegistro = new JPanel();
-        panelRegistro.setLayout(new GridLayout(5, 2, 10, 10));
+        JPanel panelSuperior = new JPanel(new BorderLayout(8, 8));
+        JPanel panelRegistro = new JPanel(new GridLayout(0, 2, 10, 8));
         panelRegistro.setBackground(Color.LIGHT_GRAY);
+        panelRegistro.setBorder(BorderFactory.createTitledBorder("Datos de la asistencia"));
 
-        // Labels
-        JLabel labelIdCurso = new JLabel("ID del Curso:");
-        labelIdCurso.setFont(new Font("Arial", Font.BOLD, 14));
-
-        JLabel labelIdAlumno = new JLabel("ID del Alumno:");
-        labelIdAlumno.setFont(new Font("Arial", Font.BOLD, 14));
-
-        JLabel labelFecha = new JLabel("Fecha:");
-        labelFecha.setFont(new Font("Arial", Font.BOLD, 14));
-
-        JLabel labelEstado = new JLabel("Estado:");
-        labelEstado.setFont(new Font("Arial", Font.BOLD, 14));
-
-        JLabel labelId = new JLabel("ID Asistencia:");
-        labelId.setFont(new Font("Arial", Font.BOLD, 14));
-
-        JLabel labelAsistenciaABuscar = new JLabel("ID Asistencia:");
-        labelId.setFont(new Font("Arial", Font.BOLD, 14));
-        // Text fields
-        idCursoTxt = new JTextField(10);
-        idAlumnoTxt = new JTextField(10);
-        fechaTxt = new JTextField(10);
-        estadoTxt = new JTextField(10);
         idTxt = new JTextField(10);
+        idTxt.setEditable(false);
+        asistenciaABuscarTxt = new JTextField(10);
+        fechaTxt = new JTextField(10);
+        fechaTxt.setToolTipText("Formato: YYYY-MM-DD");
+        alumnoCombo = new JComboBox<>(alumnos.toArray(new Alumnos[0]));
+        cursoCombo = new JComboBox<>(cursos.toArray(new Cursos[0]));
+        estadoCombo = new JComboBox<>(EstadoAsistencia.values());
+        configurarRenderizadores(alumnoCombo, cursoCombo);
+        alumnoCombo.setSelectedIndex(-1);
+        cursoCombo.setSelectedIndex(-1);
+        estadoCombo.setSelectedIndex(-1);
 
+        agregarCampo(panelRegistro, "ID de asistencia:", idTxt);
+        agregarCampo(panelRegistro, "Alumno:", alumnoCombo);
+        agregarCampo(panelRegistro, "Curso:", cursoCombo);
+        agregarCampo(panelRegistro, "Fecha (YYYY-MM-DD):", fechaTxt);
+        agregarCampo(panelRegistro, "Estado:", estadoCombo);
+        agregarCampo(panelRegistro, "ID a buscar:", asistenciaABuscarTxt);
 
-        // Botones
-        JButton botonRegistrarAsistencia = new JButton("Registrar Asistencia");
-        JButton botonBuscarAsistencia = new JButton("Buscar Asistencia");
-        JButton botonEliminarAsistencia = new JButton("Eliminar Asistencia");
+        JButton botonRegistrar = crearBoton("Registrar asistencia");
+        JButton botonModificar = crearBoton("Modificar asistencia");
+        JButton botonBuscarId = crearBoton("Buscar por ID");
+        JButton botonEliminar = crearBoton("Eliminar asistencia");
+        JButton botonLimpiar = crearBoton("Limpiar formulario");
+        panelRegistro.add(botonRegistrar);
+        panelRegistro.add(botonModificar);
+        panelRegistro.add(botonBuscarId);
+        panelRegistro.add(botonEliminar);
+        panelRegistro.add(botonLimpiar);
+        panelRegistro.add(new JLabel());
 
-        // Agregar componentes al panel
-        panelRegistro.add(labelId);
-        panelRegistro.add(idTxt);
-        panelRegistro.add(labelIdCurso);
-        panelRegistro.add(idCursoTxt);
-        panelRegistro.add(labelIdAlumno);
-        panelRegistro.add(idAlumnoTxt);
-        panelRegistro.add(labelFecha);
-        panelRegistro.add(fechaTxt);
-        panelRegistro.add(labelEstado);
-        panelRegistro.add(estadoTxt);
-        panelRegistro.add(labelAsistenciaABuscar);
-        panelRegistro.add(AsistenciaABuscarTxt);
+        JPanel panelFiltros = new JPanel(new GridLayout(0, 2, 10, 8));
+        panelFiltros.setBackground(Color.LIGHT_GRAY);
+        panelFiltros.setBorder(BorderFactory.createTitledBorder("Búsqueda y porcentaje de asistencia"));
+        alumnoFiltroCombo = new JComboBox<>(alumnos.toArray(new Alumnos[0]));
+        cursoFiltroCombo = new JComboBox<>(cursos.toArray(new Cursos[0]));
+        fechaFiltroTxt = new JTextField(10);
+        configurarRenderizadores(alumnoFiltroCombo, cursoFiltroCombo);
+        alumnoFiltroCombo.setSelectedIndex(-1);
+        cursoFiltroCombo.setSelectedIndex(-1);
+        JLabel porcentajeLabel = new JLabel("Porcentaje: —");
+        porcentajeLabel.setFont(new Font("Arial", Font.BOLD, 14));
+        JButton botonFiltrar = crearBoton("Filtrar asistencias");
+        JButton botonMostrarTodas = crearBoton("Mostrar todas");
+        JButton botonCalcularPorcentaje = crearBoton("Calcular porcentaje");
+        agregarCampo(panelFiltros, "Alumno (opcional):", alumnoFiltroCombo);
+        agregarCampo(panelFiltros, "Curso (opcional):", cursoFiltroCombo);
+        agregarCampo(panelFiltros, "Fecha (opcional, YYYY-MM-DD):", fechaFiltroTxt);
+        panelFiltros.add(botonFiltrar);
+        panelFiltros.add(botonMostrarTodas);
+        panelFiltros.add(botonCalcularPorcentaje);
+        panelFiltros.add(porcentajeLabel);
 
-        // Panel para la tabla
+        panelSuperior.add(panelRegistro, BorderLayout.NORTH);
+        panelSuperior.add(panelFiltros, BorderLayout.CENTER);
+
         JPanel panelTabla = new JPanel(new BorderLayout());
-        panelTabla.setBorder(BorderFactory.createTitledBorder("Lista de Asistencias"));
-        panelTabla.setBackground(Color.LIGHT_GRAY);
-
-        modeloAsistencias = new DefaultTableModel(new String[]{"ID", "ID Curso", "ID Alumno", "Fecha", "Estado"}, 0);
+        panelTabla.setBorder(BorderFactory.createTitledBorder("Lista de asistencias"));
         tablaAsistencias = new JTable(modeloAsistencias);
-        JScrollPane scrollTabla = new JScrollPane(tablaAsistencias);
-        panelTabla.add(scrollTabla, BorderLayout.CENTER);
+        tablaAsistencias.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        tablaAsistencias.setFillsViewportHeight(true);
+        tablaAsistencias.setAutoCreateRowSorter(true);
+        panelTabla.add(new JScrollPane(tablaAsistencias), BorderLayout.CENTER);
 
-        // Agregar paneles al frame
-        add(panelRegistro, BorderLayout.NORTH);
+        add(panelSuperior, BorderLayout.NORTH);
         add(panelTabla, BorderLayout.CENTER);
 
-        // Panel para botones
-        JPanel panelBotones = new JPanel();
-        panelBotones.add(botonRegistrarAsistencia);
-        panelBotones.add(botonBuscarAsistencia);
-        panelBotones.add(botonEliminarAsistencia);
-        add(panelBotones, BorderLayout.SOUTH);
-
-    //Logica de los botones
-        botonRegistrarAsistencia.addActionListener(new ActionListener() {
-        @Override
-        public void actionPerformed(ActionEvent e) {
-            if (idCursoTxt.getText().isBlank()){
-                JOptionPane.showMessageDialog(null, "Ingrese el id del curso.", "Error", JOptionPane.ERROR_MESSAGE);
-                return;
+        tablaAsistencias.getSelectionModel().addListSelectionListener(event -> {
+            if (!event.getValueIsAdjusting() && tablaAsistencias.getSelectedRow() >= 0) {
+                int row = tablaAsistencias.convertRowIndexToModel(tablaAsistencias.getSelectedRow());
+                Asistencias asistencia = asistenciaEnFila(row);
+                mostrarEnFormulario(asistencia);
             }
-            if (idAlumnoTxt.getText().isBlank()){
-                JOptionPane.showMessageDialog(null, "Ingrese el id del alumno.", "Error", JOptionPane.ERROR_MESSAGE);
-                return;
-            }
-            if (fechaTxt.getText().isBlank()){
-                JOptionPane.showMessageDialog(null, "Ingrese la fecha.", "Error", JOptionPane.ERROR_MESSAGE);
-                return;
-            }
+        });
 
+        botonRegistrar.addActionListener(event -> ejecutarAccion(
+                "No se pudo registrar la asistencia",
+                () -> {
+                    asistenciaService.CrearAsistencia(crearAsistenciaDesdeFormulario());
+                    JOptionPane.showMessageDialog(this, "Asistencia registrada con éxito.");
+                    listarAsistencias();
+                    limpiarFormulario();
+                }));
 
-            asistencia.setIdCurso(idCursoTxt.getText());
-            asistencia.setIdAlumno(idAlumnoTxt.getText());
-            asistencia.setFecha(Date.valueOf(fechaTxt.getText()));
-            asistencia.setEstado(String.valueOf(estadoTxt.getText()));
+        botonModificar.addActionListener(event -> ejecutarAccion(
+                "No se pudo modificar la asistencia",
+                () -> {
+                    if (idTxt.getText().isBlank()) {
+                        throw new IllegalArgumentException("Seleccione o busque una asistencia para modificar.");
+                    }
+                    asistenciaService.editarAsistencia(crearAsistenciaDesdeFormulario());
+                    JOptionPane.showMessageDialog(this, "Asistencia modificada con éxito.");
+                    listarAsistencias();
+                    limpiarFormulario();
+                }));
 
+        botonBuscarId.addActionListener(event -> ejecutarAccion(
+                "No se pudo buscar la asistencia",
+                () -> mostrarEnFormulario(asistenciaService.BuscarAsistenciaPorId(
+                        asistenciaABuscarTxt.getText().trim()))));
 
-            try {
-                AS.CrearAsistencia(asistencia);
-            } catch (SQLException ex) {
-                throw new RuntimeException(ex);
-            }
+        botonEliminar.addActionListener(event -> ejecutarAccion(
+                "No se pudo eliminar la asistencia",
+                () -> {
+                    if (idTxt.getText().isBlank()) {
+                        throw new IllegalArgumentException("Seleccione o busque una asistencia para eliminar.");
+                    }
+                    int confirmacion = JOptionPane.showConfirmDialog(
+                            this,
+                            "¿Desea eliminar la asistencia seleccionada?",
+                            "Confirmar eliminación",
+                            JOptionPane.YES_NO_OPTION);
+                    if (confirmacion != JOptionPane.YES_OPTION) {
+                        return;
+                    }
+                    asistenciaService.eliminarAsistencia(idTxt.getText().trim());
+                    JOptionPane.showMessageDialog(this, "Asistencia eliminada.");
+                    listarAsistencias();
+                    limpiarFormulario();
+                }));
 
-            JOptionPane.showMessageDialog(
-                    null,
-                    "Asistencia registrada con éxito");
+        botonFiltrar.addActionListener(event -> ejecutarAccion(
+                "No se pudieron filtrar las asistencias",
+                () -> cargarTabla(asistenciaService.buscarAsistencias(
+                        idDe(alumnoFiltroCombo.getSelectedItem()),
+                        idDe(cursoFiltroCombo.getSelectedItem()),
+                        fechaFiltroTxt.getText().trim()))));
 
-            ListarAsistencias();
-            limpiarDatosAsistencia();
+        botonMostrarTodas.addActionListener(event -> {
+            limpiarFiltros();
+            listarAsistencias();
+            porcentajeLabel.setText("Porcentaje: —");
+        });
 
-        }});
-    botonBuscarAsistencia.addActionListener(new ActionListener() {
-        @Override
-        public void actionPerformed(ActionEvent e) {
-            if (AsistenciaABuscarTxt.getText().isEmpty()){
-                JOptionPane.showMessageDialog(null, "Error al obtener la asistencia");
-                return;
-            }
-            AsistenciaABuscarTxt.setVisible(true);
-            int id=Integer.parseInt(AsistenciaABuscarTxt.getText());
-            asistencia.setId(String.valueOf(id));
-            labelAsistenciaABuscar.setVisible(true);
-
-            AsistenciaABuscarTxt.setText(String.valueOf(asistencia.getId()));
-            Asistencias AsistenciaEncontrada = null;
-            try {
-                AsistenciaEncontrada = AS.BuscarAsistenciaPorId(id);
-            } catch (SQLException ex) {
-                throw new RuntimeException(ex);
-            }
-            if (AsistenciaEncontrada !=null){
-                idAlumnoTxt.setText(AsistenciaEncontrada.getIdAlumno());
-                idCursoTxt.setText(AsistenciaEncontrada.getIdCurso());
-                fechaTxt.setText(String.valueOf(AsistenciaEncontrada.getFecha()));
-                estadoTxt.setText(AsistenciaEncontrada.getEstado());
-                JOptionPane.showMessageDialog(null, "alumno encontrado correctamente");
-
-            }
-            else {
-                JOptionPane.showMessageDialog(null, "alumno NO encontrado");
-            }
-        }
+        botonCalcularPorcentaje.addActionListener(event -> ejecutarAccion(
+                "No se pudo calcular el porcentaje",
+                () -> {
+                    String idAlumno = idDe(alumnoFiltroCombo.getSelectedItem());
+                    String idCurso = idDe(cursoFiltroCombo.getSelectedItem());
+                    if (idAlumno == null || idCurso == null) {
+                        throw new IllegalArgumentException(
+                                "Seleccione alumno y curso para calcular el porcentaje.");
+                    }
+                    double porcentaje = asistenciaService.calcularPorcentajeAsistencia(idAlumno, idCurso);
+                    porcentajeLabel.setText(String.format(Locale.ROOT, "Porcentaje: %.2f%%", porcentaje));
+                }));
     }
-        );
-}
-    private void ListarAsistencias()  {
-        List<Asistencias> ListaAsistencias= null;
+
+    private Asistencias crearAsistenciaDesdeFormulario() {
+        Alumnos alumno = (Alumnos) alumnoCombo.getSelectedItem();
+        Cursos curso = (Cursos) cursoCombo.getSelectedItem();
+        EstadoAsistencia estado = (EstadoAsistencia) estadoCombo.getSelectedItem();
+        Asistencias asistencia = new Asistencias();
+        asistencia.setId(idTxt.getText().trim());
+        asistencia.setIdAlumno(alumno == null ? null : alumno.getId());
+        asistencia.setIdCurso(curso == null ? null : curso.getId());
+        asistencia.setFecha(parseFecha(fechaTxt.getText()));
+        asistencia.setEstado(estado == null ? null : estado.getValor());
+        return asistencia;
+    }
+
+    private LocalDate parseFecha(String fecha) {
+        if (fecha == null || fecha.isBlank()) {
+            throw new IllegalArgumentException("La fecha de asistencia es obligatoria.");
+        }
         try {
-            ListaAsistencias = AS.ListarAsistencias();
-        } catch (SQLException ex) {
-            throw new RuntimeException(ex);
+            return LocalDate.parse(fecha.trim());
+        } catch (RuntimeException ex) {
+            throw new IllegalArgumentException("La fecha debe tener el formato YYYY-MM-DD.", ex);
         }
-        modeloAsistencias.setRowCount(0);
-        modeloAsistencias= (DefaultTableModel) tablaAsistencias.getModel();
-        Object[] Objeto =new Object[4];
-        for (int i=0; i<ListaAsistencias.size();i++){
-            Objeto[0]=ListaAsistencias.get(i).getId();
-            Objeto[1]=ListaAsistencias.get(i).getIdAlumno();
-            Objeto[2]=ListaAsistencias.get(i).getIdCurso();
-            Objeto[3]=ListaAsistencias.get(i).getFecha();
-            Objeto[4]=ListaAsistencias.get(i).getEstado();
-            modeloAsistencias.addRow(Objeto);
-        }
-        tablaAsistencias.setModel(modeloAsistencias);
     }
-    public void limpiarDatosAsistencia(){
-        idAlumnoTxt.setText("");
-        idCursoTxt.setText("");
+
+    private Asistencias asistenciaEnFila(int row) {
+        Asistencias asistencia = new Asistencias();
+        asistencia.setId(String.valueOf(modeloAsistencias.getValueAt(row, 0)));
+        asistencia.setIdAlumno(String.valueOf(modeloAsistencias.getValueAt(row, 1)));
+        asistencia.setIdCurso(String.valueOf(modeloAsistencias.getValueAt(row, 2)));
+        asistencia.setFecha(LocalDate.parse(String.valueOf(modeloAsistencias.getValueAt(row, 3))));
+        asistencia.setEstado(String.valueOf(modeloAsistencias.getValueAt(row, 4)));
+        return asistencia;
+    }
+
+    private void mostrarEnFormulario(Asistencias asistencia) {
+        idTxt.setText(asistencia.getId());
+        asistenciaABuscarTxt.setText(asistencia.getId());
+        seleccionarAlumno(alumnoCombo, asistencia.getIdAlumno());
+        seleccionarCurso(cursoCombo, asistencia.getIdCurso());
+        fechaTxt.setText(String.valueOf(asistencia.getFecha()));
+        estadoCombo.setSelectedItem(EstadoAsistencia.desdeValor(asistencia.getEstado()));
+    }
+
+    private void seleccionarAlumno(JComboBox<Alumnos> combo, String id) {
+        combo.setSelectedIndex(-1);
+        for (int i = 0; i < combo.getItemCount(); i++) {
+            if (combo.getItemAt(i).getId().equals(id)) {
+                combo.setSelectedIndex(i);
+                return;
+            }
+        }
+    }
+
+    private void seleccionarCurso(JComboBox<Cursos> combo, String id) {
+        combo.setSelectedIndex(-1);
+        for (int i = 0; i < combo.getItemCount(); i++) {
+            if (combo.getItemAt(i).getId().equals(id)) {
+                combo.setSelectedIndex(i);
+                return;
+            }
+        }
+    }
+
+    private void configurarRenderizadores(JComboBox<Alumnos> comboAlumno, JComboBox<Cursos> comboCurso) {
+        comboAlumno.setRenderer(new DefaultListCellRenderer() {
+            @Override
+            public Component getListCellRendererComponent(
+                    JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus) {
+                super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
+                if (value instanceof Alumnos) {
+                    Alumnos alumno = (Alumnos) value;
+                    setText(alumno.getNombre() + " " + alumno.getApellido() + " (ID: " + alumno.getId() + ")");
+                }
+                return this;
+            }
+        });
+        comboCurso.setRenderer(new DefaultListCellRenderer() {
+            @Override
+            public Component getListCellRendererComponent(
+                    JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus) {
+                super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
+                if (value instanceof Cursos) {
+                    Cursos curso = (Cursos) value;
+                    setText(curso.getNombre_curso() + " - " + curso.getNivel() + " (ID: " + curso.getId() + ")");
+                }
+                return this;
+            }
+        });
+    }
+
+    private String idDe(Object seleccion) {
+        if (seleccion instanceof Alumnos) {
+            return ((Alumnos) seleccion).getId();
+        }
+        if (seleccion instanceof Cursos) {
+            return ((Cursos) seleccion).getId();
+        }
+        return null;
+    }
+
+    private void agregarCampo(JPanel panel, String etiqueta, JComponent componente) {
+        JLabel label = new JLabel(etiqueta);
+        label.setFont(new Font("Arial", Font.BOLD, 14));
+        panel.add(label);
+        panel.add(componente);
+    }
+
+    private JButton crearBoton(String texto) {
+        JButton boton = new JButton(texto);
+        boton.setFont(new Font("Arial", Font.BOLD, 13));
+        boton.setBackground(new Color(51, 153, 255));
+        boton.setForeground(Color.WHITE);
+        boton.setFocusPainted(false);
+        boton.setBorderPainted(false);
+        return boton;
+    }
+
+    private void ejecutarAccion(String mensajeError, AccionAsistencia accion) {
+        try {
+            accion.ejecutar();
+        } catch (IllegalArgumentException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Datos inválidos", JOptionPane.ERROR_MESSAGE);
+        } catch (SQLException ex) {
+            JOptionPane.showMessageDialog(
+                    this, mensajeError + ": " + ex.getMessage(), "Error de base de datos", JOptionPane.ERROR_MESSAGE);
+        } catch (RuntimeException ex) {
+            JOptionPane.showMessageDialog(
+                    this, mensajeError + ": " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void listarAsistencias() {
+        try {
+            cargarTabla(asistenciaService.ListarAsistencias());
+        } catch (SQLException ex) {
+            JOptionPane.showMessageDialog(
+                    this,
+                    "No se pudieron cargar las asistencias: " + ex.getMessage(),
+                    "Error de base de datos",
+                    JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void cargarTabla(List<Asistencias> asistencias) {
+        modeloAsistencias.setRowCount(0);
+        for (Asistencias asistencia : asistencias) {
+            modeloAsistencias.addRow(new Object[]{
+                    asistencia.getId(),
+                    asistencia.getIdAlumno(),
+                    asistencia.getIdCurso(),
+                    asistencia.getFecha(),
+                    asistencia.getEstado()
+            });
+        }
+    }
+
+    private void limpiarFiltros() {
+        alumnoFiltroCombo.setSelectedIndex(-1);
+        cursoFiltroCombo.setSelectedIndex(-1);
+        fechaFiltroTxt.setText("");
+    }
+
+    private void limpiarFormulario() {
+        idTxt.setText("");
+        asistenciaABuscarTxt.setText("");
+        alumnoCombo.setSelectedIndex(-1);
+        cursoCombo.setSelectedIndex(-1);
         fechaTxt.setText("");
-        estadoTxt.setText("");
+        estadoCombo.setSelectedIndex(-1);
+        tablaAsistencias.clearSelection();
+    }
 
-
-        idAlumnoTxt.setEnabled(true);
-        idCursoTxt.setEnabled(true);
-        fechaTxt.setEnabled(true);
-        estadoTxt.setEnabled(true);
+    @FunctionalInterface
+    private interface AccionAsistencia {
+        void ejecutar() throws SQLException;
     }
 
     public static void main(String[] args) {

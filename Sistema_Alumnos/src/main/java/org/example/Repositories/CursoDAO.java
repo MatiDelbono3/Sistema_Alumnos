@@ -3,14 +3,13 @@ package org.example.Repositories;
 import org.example.Connections.Connections;
 import org.example.DTO.Cursos;
 
-import javax.swing.*;
 import java.sql.*;
 import java.util.ArrayList;
 import java.util.List;
 public class CursoDAO {
     private final Connections cn=new Connections();
 
-    public int insertarCurso(Cursos curso){
+    public int insertarCurso(Cursos curso) throws SQLException {
         String sql="insert into cursos (nombre_curso, nivel, cupo_maximo) VALUES (?, ?, ?)";
 
         try (Connection conexion= cn.Connect();
@@ -21,15 +20,10 @@ public class CursoDAO {
 
 
             int n=ps.executeUpdate();
-            System.out.println("Número de filas afectadas: " + n); // Depuración
             return n;
-
-        } catch (SQLException e) {
-            JOptionPane.showConfirmDialog(null, e);
-            return 0;
         }
     }
-    public boolean existeCurso(String idCurso){
+    public boolean existeCurso(String idCurso) throws SQLException {
         String Sql="Select * from cursos WHERE Id= ? LIMIT 1 ";
         try (Connection conexion= cn.Connect();
              PreparedStatement ps = ( conexion.prepareStatement(Sql))){;
@@ -38,10 +32,7 @@ public class CursoDAO {
         try (ResultSet rs = ps.executeQuery()) {
             return rs.next();
         }
-        } catch (SQLException exc){
-            JOptionPane.showMessageDialog(null, "Error al verificar curso");
         }
-        return true;
     }
     public List<Cursos> ListarCursos() throws SQLException {
         List<Cursos>ListaCursos=new ArrayList<>();
@@ -58,8 +49,6 @@ public class CursoDAO {
                 ListaCursos.add(curso);
             }
 
-        } catch (SQLException exc){
-            JOptionPane.showMessageDialog(null, "Error al listar curso");
         }
         return ListaCursos;
     }
@@ -70,39 +59,20 @@ public class CursoDAO {
             ps.setInt(1, curso.getCupo_Maximo());
             ps.setString(2, curso.getId());
             int filasAfectadas= ps.executeUpdate();
-            if (filasAfectadas > 0 ){
-                System.out.println("Curso modificado con éxito");
-                return true;
-            }
-            else {
-                System.out.println("Error al modificar el curso");
-            }
-        } catch (SQLException exception) {
-            JOptionPane.showMessageDialog(null, "Error al modificar curso");
+            return filasAfectadas > 0;
         }
-        return false;
     }
-    public boolean eliminarCurso(Cursos curso){
+    public boolean eliminarCurso(Cursos curso) throws SQLException {
         String sql="delete from cursos where Id =?";
         try (Connection conexion= cn.Connect();
              PreparedStatement ps = (conexion.prepareStatement(sql))){
             ps.setString(1, curso.getId());
 
             int filasAfectadas= ps.executeUpdate();
-            if (filasAfectadas > 0 ){
-                System.out.println("Curso eliminado con éxito");
-                return true;
-            }
-            else {
-                System.out.println("Error al eliminar el curso");
-
-            }
-        } catch (SQLException e) {
-            JOptionPane.showMessageDialog(null, "Error al eliminar el curso");
+            return filasAfectadas > 0;
         }
-        return false;
     }
-    public Cursos ObtenerCursoPorId(int id) {
+    public Cursos ObtenerCursoPorId(int id) throws SQLException {
         String sql = "SELECT * FROM cursos WHERE Id = ?";
         try (Connection conexion = cn.Connect();
              PreparedStatement ps = conexion.prepareStatement(sql)) {
@@ -117,12 +87,10 @@ public class CursoDAO {
                     return curso;
                 }
             }
-        } catch (SQLException e) {
-            JOptionPane.showMessageDialog(null, "Error al obtener el curso por ID");
         }
         return null;
     }
-    public Cursos BuscarCurso(Cursos curso){
+    public Cursos BuscarCurso(Cursos curso) throws SQLException {
         String Sql="select Id, nombre_curso, nivel, cupo_maximo from Cursos  where Id= ? ";
         try (Connection conexion= cn.Connect();
              PreparedStatement ps = (conexion.prepareStatement(Sql))){
@@ -135,16 +103,9 @@ public class CursoDAO {
                 curso.setCupo_Maximo(rs.getInt(4));
                 return curso;
             }
-            else {
-                System.out.println("Curso no encontrado");
-                return null;
-            }
-        } catch (SQLException exception) {
-            JOptionPane.showMessageDialog(null, "Curso no encontrado");
+            return null;
         }
-        return null;
     }
     }
-
 
 

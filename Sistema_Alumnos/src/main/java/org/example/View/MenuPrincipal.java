@@ -75,12 +75,12 @@ public class MenuPrincipal extends javax.swing.JFrame {
         botonProfesores.setPreferredSize(new Dimension(120,35));
 
         JButton botonAsistencias=new JButton("Asistencias");
-        botonProfesores.setFont(new Font("Arial",Font.BOLD, 14));
-        botonProfesores.setBackground(new Color(51, 153, 255));
-        botonProfesores.setForeground(Color.WHITE);
-        botonProfesores.setFocusPainted(false);
-        botonProfesores.setBorderPainted(false);
-        botonProfesores.setPreferredSize(new Dimension(120,35));
+        botonAsistencias.setFont(new Font("Arial",Font.BOLD, 14));
+        botonAsistencias.setBackground(new Color(51, 153, 255));
+        botonAsistencias.setForeground(Color.WHITE);
+        botonAsistencias.setFocusPainted(false);
+        botonAsistencias.setBorderPainted(false);
+        botonAsistencias.setPreferredSize(new Dimension(120,35));
 
 
         // imagen
@@ -97,6 +97,7 @@ public class MenuPrincipal extends javax.swing.JFrame {
         panelBotones.add(botonAlumnos);
         panelBotones.add(botonInscripciones);
         panelBotones.add(botonProfesores);
+        panelBotones.add(botonAsistencias);
 
         // Agregar la imagen al panel principal
         panelMenu.add(labelImagenCarreras, BorderLayout.NORTH);
@@ -156,7 +157,6 @@ public class MenuPrincipal extends javax.swing.JFrame {
                 new MenuPrincipal().setVisible(true));
     };
         }
-
 
 
 

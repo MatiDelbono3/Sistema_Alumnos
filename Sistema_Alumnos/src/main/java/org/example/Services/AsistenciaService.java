@@ -1,76 +1,214 @@
 package org.example.Services;
+
 import org.example.DTO.Asistencias;
+import org.example.Enums.EstadoAsistencia;
 import org.example.Repositories.AlumnoDAO;
 import org.example.Repositories.AsistenciaDAO;
+import org.example.Repositories.CursoDAO;
 
 import java.sql.SQLException;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.Date;
 import java.util.List;
 
 public class AsistenciaService {
     private final AsistenciaDAO asistenciaDAO = new AsistenciaDAO();
     private final AlumnoDAO alumnoDAO = new AlumnoDAO();
+    private final CursoDAO cursoDAO = new CursoDAO();
+
+    public boolean CrearAsistencia(String idCurso, String idAlumno, String fecha, String estado)
+            throws SQLException {
+        Asistencias asistencia = new Asistencias();
+        asistencia.setIdCurso(idCurso);
+        asistencia.setIdAlumno(idAlumno);
+        asistencia.setEstado(estado);
+        try {
+            asistencia.setFecha(LocalDate.parse(fecha));
+        } catch (DateTimeParseException | NullPointerException ex) {
+            throw new IllegalArgumentException("La fecha debe tener el formato YYYY-MM-DD.", ex);
+        }
+        return CrearAsistencia(asistencia);
+    }
+
     public boolean CrearAsistencia(Asistencias asistencia) throws SQLException {
-        validarAsistencia(asistencia);
-        String estadoExistente = asistenciaDAO.BuscarAsistencia(
+        validarYNormalizarAsistencia(asistencia);
+        if (!alumnoDAO.existeAlumno(Integer.parseInt(asistencia.getIdAlumno()))) {
+            throw new IllegalArgumentException("El alumno no existe.");
+        }
+        if (!cursoDAO.existeCurso(asistencia.getIdCurso())) {
+            throw new IllegalArgumentException("El curso no existe.");
+        }
+        if (asistenciaDAO.existeAsistencia(
                 asistencia.getIdAlumno(),
                 asistencia.getIdCurso(),
-                asistencia.getFecha()
-        );
-        if (estadoExistente != null) {
+                asistencia.getFecha())) {
             throw new IllegalArgumentException("Ya existe una asistencia registrada para este alumno, curso y fecha.");
         }
-        return asistenciaDAO.CrearAsistencia(asistencia);
-    }
-    public Asistencias BuscarAsistenciaPorId(int id) throws SQLException {
-        if (id <= 0) {
-            throw new IllegalArgumentException("El ID debe ser mayor que cero.");
+        if (!asistenciaDAO.CrearAsistencia(asistencia)) {
+            throw new IllegalStateException("No se pudo registrar la asistencia.");
         }
-        return asistenciaDAO.BuscarPorId(id);
+        return true;
     }
+
+    public void editarAsistencia(Asistencias asistencia) throws SQLException {
+        validarYNormalizarAsistencia(asistencia);
+        int id = parseId(asistencia.getId(), "asistencia");
+        validarId(id);
+        if (asistenciaDAO.BuscarPorId(id) == null) {
+            throw new IllegalArgumentException("La asistencia no existe.");
+        }
+        if (!alumnoDAO.existeAlumno(Integer.parseInt(asistencia.getIdAlumno()))) {
+            throw new IllegalArgumentException("El alumno no existe.");
+        }
+        if (!cursoDAO.existeCurso(asistencia.getIdCurso())) {
+            throw new IllegalArgumentException("El curso no existe.");
+        }
+        if (asistenciaDAO.existeOtraAsistencia(
+                asistencia.getIdAlumno(), asistencia.getIdCurso(), asistencia.getFecha(), id)) {
+            throw new IllegalArgumentException("Ya existe otra asistencia para este alumno, curso y fecha.");
+        }
+        if (!asistenciaDAO.EditarAsistencia(asistencia)) {
+            throw new IllegalStateException("No se pudo modificar la asistencia.");
+        }
+    }
+
+    public List<Asistencias> buscarAsistencias(String idAlumno, String idCurso, String fecha)
+            throws SQLException {
+        String alumnoNormalizado = normalizarFiltroId(idAlumno, "alumno");
+        String cursoNormalizado = normalizarFiltroId(idCurso, "curso");
+        if (alumnoNormalizado != null
+                && !alumnoDAO.existeAlumno(Integer.parseInt(alumnoNormalizado))) {
+            throw new IllegalArgumentException("El alumno seleccionado no existe.");
+        }
+        if (cursoNormalizado != null && !cursoDAO.existeCurso(cursoNormalizado)) {
+            throw new IllegalArgumentException("El curso seleccionado no existe.");
+        }
+        LocalDate fechaNormalizada = null;
+        if (fecha != null && !fecha.isBlank()) {
+            try {
+                fechaNormalizada = LocalDate.parse(fecha.trim());
+            } catch (DateTimeParseException ex) {
+                throw new IllegalArgumentException("La fecha debe tener el formato YYYY-MM-DD.", ex);
+            }
+        }
+        return asistenciaDAO.BuscarAsistencias(alumnoNormalizado, cursoNormalizado, fechaNormalizada);
+    }
+
+    public Asistencias BuscarAsistenciaPorId(int id) throws SQLException {
+        validarId(id);
+        Asistencias asistencia = asistenciaDAO.BuscarPorId(id);
+        if (asistencia == null) {
+            throw new IllegalArgumentException("No se encontró la asistencia.");
+        }
+        return asistencia;
+    }
+
+    public Asistencias BuscarAsistenciaPorId(String id) throws SQLException {
+        return BuscarAsistenciaPorId(parseId(id, "asistencia"));
+    }
+
     public String BuscarAsistencia(String idAlumno, String idCurso, Date fecha) throws SQLException {
-      validarIds(idAlumno, idCurso);
+        validarIds(idAlumno, idCurso);
         if (fecha == null) {
             throw new IllegalArgumentException("La fecha de asistencia no puede ser nula.");
         }
-        return asistenciaDAO.BuscarAsistencia(idAlumno, String.valueOf(idCurso), fecha.toInstant().atZone(java.time.ZoneId.systemDefault()).toLocalDate());
+        return asistenciaDAO.BuscarAsistencia(
+                idAlumno,
+                idCurso,
+                new java.sql.Date(fecha.getTime()).toLocalDate());
     }
+
     public double calcularPorcentajeAsistencia(String idAlumno, String idCurso) throws SQLException {
         validarIds(idAlumno, idCurso);
         if (!alumnoDAO.existeAlumno(Integer.parseInt(idAlumno))) {
             throw new IllegalArgumentException("El alumno no existe.");
         }
-
-        return asistenciaDAO.calcularPorcentajeAsistencia(idAlumno, String.valueOf(idCurso));
-
+        if (!cursoDAO.existeCurso(idCurso)) {
+            throw new IllegalArgumentException("El curso no existe.");
+        }
+        int total = asistenciaDAO.contarAsistencias(idAlumno, idCurso);
+        if (total == 0) {
+            return 0.0;
+        }
+        int presentes = asistenciaDAO.contarAsistenciasPresentes(idAlumno, idCurso);
+        return presentes * 100.0 / total;
     }
-    public List<Asistencias>ListarAsistencias() throws SQLException {
+
+    public List<Asistencias> ListarAsistencias() throws SQLException {
         return asistenciaDAO.ListarAsistencias();
     }
-    public Asistencias BuscarPorId(int id) throws SQLException {
-        if (id <= 0) {
-            throw new IllegalArgumentException("El ID debe ser mayor que cero.");
-        }
-        return asistenciaDAO.BuscarPorId(id);
-    }
-    private void validarAsistencia(Asistencias asistencia) {
-        if (asistencia.getIdAlumno() == "" || asistencia.getIdCurso() == "") {
-            throw new IllegalArgumentException("El ID del alumno y del curso deben ser mayores que cero.");
-        }
 
+    public Asistencias BuscarPorId(int id) throws SQLException {
+        return BuscarAsistenciaPorId(id);
+    }
+
+    public void eliminarAsistencia(int id) throws SQLException {
+        validarId(id);
+        if (asistenciaDAO.BuscarPorId(id) == null) {
+            throw new IllegalArgumentException("La asistencia no existe.");
+        }
+        if (!asistenciaDAO.eliminarAsistencia(id)) {
+            throw new IllegalStateException("No se pudo eliminar la asistencia.");
+        }
+    }
+
+    public void eliminarAsistencia(String id) throws SQLException {
+        eliminarAsistencia(parseId(id, "asistencia"));
+    }
+
+    private void validarYNormalizarAsistencia(Asistencias asistencia) {
+        if (asistencia == null) {
+            throw new IllegalArgumentException("Los datos de la asistencia son obligatorios.");
+        }
+        validarIds(asistencia.getIdAlumno(), asistencia.getIdCurso());
         if (asistencia.getFecha() == null) {
             throw new IllegalArgumentException("La fecha de asistencia no puede ser nula.");
         }
-    }
-    private void validarIds(String idAlumno, String idCurso) {
-        if (idAlumno == null || idAlumno.isBlank() || idCurso == null || idCurso.isBlank()) {
-            throw new IllegalArgumentException("El ID del alumno y del curso no pueden ser nulos o vacíos.");
+        if (asistencia.getFecha().isAfter(java.time.LocalDate.now())) {
+            throw new IllegalArgumentException("La fecha de asistencia no puede ser futura.");
         }
+        EstadoAsistencia estado = EstadoAsistencia.desdeValor(asistencia.getEstado());
+        if (estado == null) {
+            throw new IllegalArgumentException("Seleccione un estado: Presente, Ausente o Justificada.");
+        }
+        asistencia.setEstado(estado.getValor());
+    }
+
+    private String normalizarFiltroId(String valor, String entidad) {
+        if (valor == null || valor.isBlank()) {
+            return null;
+        }
+        validarId(valor.trim(), entidad);
+        return valor.trim();
+    }
+
+    private void validarIds(String idAlumno, String idCurso) {
+        validarId(idAlumno, "alumno");
+        validarId(idCurso, "curso");
+    }
+
+    private void validarId(String valor, String entidad) {
         try {
-            Integer.parseInt(idAlumno);
-            Integer.parseInt(idCurso);
+            if (Integer.parseInt(valor) <= 0) {
+                throw new IllegalArgumentException("El ID del " + entidad + " debe ser mayor que cero.");
+            }
         } catch (NumberFormatException e) {
-            throw new IllegalArgumentException("El ID del alumno y del curso deben ser números válidos.");
+            throw new IllegalArgumentException("El ID del " + entidad + " debe ser un número válido.", e);
+        }
+    }
+
+    private int parseId(String valor, String entidad) {
+        try {
+            return Integer.parseInt(valor);
+        } catch (NumberFormatException ex) {
+            throw new IllegalArgumentException("El ID de " + entidad + " debe ser numérico.", ex);
+        }
+    }
+
+    private void validarId(int id) {
+        if (id <= 0) {
+            throw new IllegalArgumentException("El ID de asistencia debe ser mayor que cero.");
         }
     }
 }

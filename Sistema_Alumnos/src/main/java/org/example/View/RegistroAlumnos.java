@@ -11,9 +11,6 @@ import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.sql.SQLException;
-import java.text.ParseException;
-import java.text.SimpleDateFormat;
-import java.util.Date;
 import java.util.List;
 
 public class RegistroAlumnos extends javax.swing.JFrame {
@@ -30,6 +27,7 @@ public class RegistroAlumnos extends javax.swing.JFrame {
     private JTextField CorreoTxt;
     private JTextField NuevoCorreoTxt;
     private JTextField AlumnoTxt;
+    private JTextField IdAlumnoBuscarTxt;
     private JTable TablaAlumnos;
 
     public RegistroAlumnos(){
@@ -45,7 +43,7 @@ public class RegistroAlumnos extends javax.swing.JFrame {
         setLayout(new BorderLayout());
         // Panel para registro de Alumnos
         JPanel PanelRegistroAlumnos=new JPanel();
-        PanelRegistroAlumnos.setLayout(new GridLayout(10,2,10,10)); // 4 filas, 2 columnas
+        PanelRegistroAlumnos.setLayout(new GridLayout(0,2,10,10));
         PanelRegistroAlumnos.setBackground(Color.LIGHT_GRAY);
 
         // labels
@@ -118,6 +116,7 @@ public class RegistroAlumnos extends javax.swing.JFrame {
         CorreoTxt=new JTextField(10);
         NuevoCorreoTxt=new JTextField(10);
         AlumnoTxt=new JTextField(10);
+        IdAlumnoBuscarTxt=new JTextField(10);
         labelNuevocorreo.setVisible(false);
         NuevoCorreoTxt.setVisible(false);
 
@@ -141,6 +140,8 @@ public class RegistroAlumnos extends javax.swing.JFrame {
         PanelRegistroAlumnos.add(AlumnoTxt); // Campo de texto para ID de Edición
         PanelRegistroAlumnos.add(labelNuevocorreo);
         PanelRegistroAlumnos.add(NuevoCorreoTxt);
+        PanelRegistroAlumnos.add(labelAlumnoABuscar);
+        PanelRegistroAlumnos.add(IdAlumnoBuscarTxt);
 
         PanelRegistroAlumnos.add(botonEliminacionAlumnos);
 
@@ -168,44 +169,41 @@ public class RegistroAlumnos extends javax.swing.JFrame {
         CorreoTxt.setBorder(BorderFactory.createLineBorder(Color.GRAY));
         NuevoCorreoTxt.setBorder(BorderFactory.createLineBorder(Color.GRAY));
         AlumnoTxt.setBorder(BorderFactory.createLineBorder(Color.GRAY));
+        IdAlumnoBuscarTxt.setBorder(BorderFactory.createLineBorder(Color.GRAY));
         // Lógica de los botones
         botonRegistroAlumnos.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
-                // Formato de fecha esperado
-                SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd");
-                dateFormat.setLenient(false); // Validación estricta de fechas
-
-                Date fechaNacimiento;
-                if (NombreTxt.getText().isBlank()){
-                    JOptionPane.showMessageDialog(null, "Ingrese el nombre.", "Error", JOptionPane.ERROR_MESSAGE);
-                    return;
-                }
-                if (ApellidoTxt.getText().isBlank()){
-                    JOptionPane.showMessageDialog(null, "Ingrese el apellido.", "Error", JOptionPane.ERROR_MESSAGE);
-                    return;
-                }
-                if (CorreoTxt.getText().isBlank()){
-                    JOptionPane.showMessageDialog(null, "Ingrese el correo.", "Error", JOptionPane.ERROR_MESSAGE);
-                    return;
-                }
-                try {
-                    fechaNacimiento = dateFormat.parse(FechaNacimientoTxt.getText().trim());
-                } catch (ParseException ex) {
-                    JOptionPane.showMessageDialog(null, "Las fechas deben tener el formato YYYY-MM-DD.", "Error", JOptionPane.ERROR_MESSAGE);
-                    return; // Salir si las fechas no son válidas
-                }
-                java.sql.Date sqlFechaNacimiento = new java.sql.Date(fechaNacimiento.getTime());
                 Alumnos alumno=new Alumnos();
                 alumno.setNombre(NombreTxt.getText());
                 alumno.setApellido(ApellidoTxt.getText());
-                alumno.setFecha_Nacimiento(sqlFechaNacimiento);
                 alumno.setCorreo_electronico(CorreoTxt.getText());
-                if (AS.registrarAlumno(alumno)){
-                JOptionPane.showMessageDialog(null, "Alumno registrado con éxito");
-                }
-                else {
-                    JOptionPane.showMessageDialog(null, "No se pudo registrar el alumno, intente nuevamente");
+                try {
+                    if (AS.registrarAlumno(alumno, FechaNacimientoTxt.getText().trim())) {
+                        JOptionPane.showMessageDialog(RegistroAlumnos.this, "Alumno registrado con éxito");
+                    } else {
+                        JOptionPane.showMessageDialog(
+                                RegistroAlumnos.this, "No se pudo registrar el alumno.", "Error", JOptionPane.ERROR_MESSAGE);
+                        return;
+                    }
+                } catch (IllegalArgumentException ex) {
+                    JOptionPane.showMessageDialog(
+                            RegistroAlumnos.this, ex.getMessage(), "Datos inválidos", JOptionPane.ERROR_MESSAGE);
+                    return;
+                } catch (SQLException ex) {
+                    JOptionPane.showMessageDialog(
+                            RegistroAlumnos.this,
+                            "No se pudo registrar el alumno: " + ex.getMessage(),
+                            "Error de base de datos",
+                            JOptionPane.ERROR_MESSAGE);
+                    return;
+                } catch (RuntimeException ex) {
+                    JOptionPane.showMessageDialog(
+                            RegistroAlumnos.this,
+                            "No se pudo registrar el alumno: " + ex.getMessage(),
+                            "Error",
+                            JOptionPane.ERROR_MESSAGE);
+                    return;
                 }
                 ListarAlumnos();
                 limpiarDatosAlumno();
@@ -246,25 +244,27 @@ public class RegistroAlumnos extends javax.swing.JFrame {
                 }
                 String nuevoCorreo= NuevoCorreoTxt.getText();
 
-                try{
-                    if (nuevoCorreo.isEmpty()){
-                        JOptionPane.showMessageDialog(null, "Ingrese el nuevo correo");
-                        return;
-                    }
-                } catch (HeadlessException ex) {
-                    throw new RuntimeException(ex);
-                }
-                int idSeleccionado=Integer.parseInt(AlumnoTxt.getText());
-                boolean exito=AS.editarCorreo(nuevoCorreo, idSeleccionado);
-                System.out.println("Valor exacto de exito en la View: " + exito);
-                if (exito) {
+                try {
+                    AS.editarCorreo(nuevoCorreo, AlumnoTxt.getText());
                     JOptionPane.showMessageDialog(null, "modificacion realizada con exito");
+                    ListarAlumnos();
+                    limpiarDatosAlumno();
+                } catch (IllegalArgumentException ex) {
+                    JOptionPane.showMessageDialog(
+                            RegistroAlumnos.this, ex.getMessage(), "Datos inválidos", JOptionPane.ERROR_MESSAGE);
+                } catch (SQLException ex) {
+                    JOptionPane.showMessageDialog(
+                            RegistroAlumnos.this,
+                            "No se pudo actualizar el correo: " + ex.getMessage(),
+                            "Error de base de datos",
+                            JOptionPane.ERROR_MESSAGE);
+                } catch (RuntimeException ex) {
+                    JOptionPane.showMessageDialog(
+                            RegistroAlumnos.this,
+                            "No se pudo actualizar el correo: " + ex.getMessage(),
+                            "Error",
+                            JOptionPane.ERROR_MESSAGE);
                 }
-                else{
-                    JOptionPane.showMessageDialog(null, "Error al realizar modificacion");
-                }
-                ListarAlumnos();
-                limpiarDatosAlumno();
             }
         });
         botonEliminacionAlumnos.addActionListener(new ActionListener() {
@@ -281,16 +281,7 @@ public class RegistroAlumnos extends javax.swing.JFrame {
                     JOptionPane.showMessageDialog(null, "seleccione un alumno");
                     return;
                 }
-                String idTexto = AlumnoTxt.getText().trim();
-
-                // 3. Validamos que no esté vacío antes del parseInt
-                if (idTexto.isEmpty()) {
-                    JOptionPane.showMessageDialog(null, "No se pudo obtener el ID del alumno");
-                    return;
-                }
-
-
-                int idSeleccionado = Integer.parseInt(idTexto);
+                String idSeleccionado = AlumnoTxt.getText().trim();
                 try {
                     if (AS.eliminarAlumno(idSeleccionado)){
                          JOptionPane.showMessageDialog(null, "alumno eliminado con exito");
@@ -299,7 +290,23 @@ public class RegistroAlumnos extends javax.swing.JFrame {
                          JOptionPane.showMessageDialog(null, "error al eliminar el alumno");
                      }
                 } catch (SQLException ex) {
-                    throw new RuntimeException(ex);
+                    JOptionPane.showMessageDialog(
+                            RegistroAlumnos.this,
+                            "No se pudo eliminar el alumno: " + ex.getMessage(),
+                            "Error de base de datos",
+                            JOptionPane.ERROR_MESSAGE);
+                    return;
+                } catch (IllegalArgumentException ex) {
+                    JOptionPane.showMessageDialog(
+                            RegistroAlumnos.this, ex.getMessage(), "No se pudo eliminar", JOptionPane.ERROR_MESSAGE);
+                    return;
+                } catch (RuntimeException ex) {
+                    JOptionPane.showMessageDialog(
+                            RegistroAlumnos.this,
+                            "No se pudo eliminar el alumno: " + ex.getMessage(),
+                            "Error",
+                            JOptionPane.ERROR_MESSAGE);
+                    return;
                 }
                 ListarAlumnos();
                 limpiarDatosAlumno();
@@ -310,31 +317,26 @@ public class RegistroAlumnos extends javax.swing.JFrame {
      botonBusquedaAlumnos.addActionListener(new ActionListener() {
         @Override
         public void actionPerformed(ActionEvent e) {
-            String idBusqueda = AlumnoTxt.getText().trim();
-            if (idBusqueda.isEmpty()){
-                JOptionPane.showMessageDialog(null, "Ingrese el ID del alumno.");
-                return;
-            }
-            int id;
-            try {
-                id = Integer.parseInt(idBusqueda);
-            } catch (NumberFormatException ex) {
-                JOptionPane.showMessageDialog(null, "El ID debe ser un número entero.", "Error", JOptionPane.ERROR_MESSAGE);
-                return;
-            }
+         String idBusqueda = IdAlumnoBuscarTxt.getText().trim();
 
             Alumnos alumnoEncontrado;
             try {
-                alumnoEncontrado = AS.ObtenerAlumnosPorId(id);
+                alumnoEncontrado = AS.ObtenerAlumnosPorId(idBusqueda);
             } catch (SQLException ex) {
                 JOptionPane.showMessageDialog(null, "Error al buscar el alumno: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
                 return;
-            }
-            if (alumnoEncontrado == null){
-                JOptionPane.showMessageDialog(null, "No se encontró un alumno con ese ID.");
+            } catch (IllegalArgumentException ex) {
+                JOptionPane.showMessageDialog(
+                        RegistroAlumnos.this, ex.getMessage(), "No se pudo buscar", JOptionPane.ERROR_MESSAGE);
+                return;
+            } catch (RuntimeException ex) {
+                JOptionPane.showMessageDialog(
+                        RegistroAlumnos.this,
+                        "No se pudo buscar el alumno: " + ex.getMessage(),
+                        "Error",
+                        JOptionPane.ERROR_MESSAGE);
                 return;
             }
-
             ModeloAlumno.setRowCount(0);
             ModeloAlumno.addRow(new Object[]{
                     alumnoEncontrado.getId(),
@@ -343,6 +345,7 @@ public class RegistroAlumnos extends javax.swing.JFrame {
                     alumnoEncontrado.getFecha_Nacimiento(),
                     alumnoEncontrado.getCorreo_electronico()
             });
+            TablaAlumnos.setRowSelectionInterval(0, 0);
         }
     }
         );
@@ -352,7 +355,19 @@ public class RegistroAlumnos extends javax.swing.JFrame {
             try {
                 ListaAlumnos = AS.listarAlumnos();
             } catch (SQLException ex) {
-                throw new RuntimeException(ex);
+                JOptionPane.showMessageDialog(
+                        this,
+                        "No se pudieron cargar los alumnos: " + ex.getMessage(),
+                        "Error de base de datos",
+                        JOptionPane.ERROR_MESSAGE);
+                return;
+            } catch (RuntimeException ex) {
+                JOptionPane.showMessageDialog(
+                        this,
+                        "No se pudieron cargar los alumnos: " + ex.getMessage(),
+                        "Error",
+                        JOptionPane.ERROR_MESSAGE);
+                return;
             }
             ModeloAlumno.setRowCount(0);
             ModeloAlumno= (DefaultTableModel) TablaAlumnos.getModel();
@@ -372,6 +387,7 @@ public class RegistroAlumnos extends javax.swing.JFrame {
             ApellidoTxt.setText("");
             FechaNacimientoTxt.setText("");
             CorreoTxt.setText("");
+            NuevoCorreoTxt.setText("");
 
 
             NombreTxt.setEnabled(true);

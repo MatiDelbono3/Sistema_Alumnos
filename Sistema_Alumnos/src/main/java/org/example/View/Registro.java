@@ -1,6 +1,5 @@
 package org.example.View;
 import org.example.DTO.Usuarios;
-import org.example.Repositories.UsuarioDAO;
 import org.example.Services.UsuarioService;
 
 import javax.swing.*;
@@ -15,8 +14,7 @@ public class Registro extends javax.swing.JFrame {
     private JTextField txtUsuario;
     private JPasswordField txtContrasena;
     private JPasswordField txtConfirmarContrasena;
-    Usuarios usuario=new Usuarios();
-    UsuarioService usuarioService=new UsuarioService();
+    private final UsuarioService usuarioService = new UsuarioService();
     public Registro() {
         setTitle("Crear cuenta");
         setSize(600,450);
@@ -93,23 +91,32 @@ public class Registro extends javax.swing.JFrame {
                 String nombreUsuario=txtUsuario.getText();
                 String contrasena=new String(txtContrasena.getPassword());
                 String ConfirmacionContrasena=new String(txtConfirmarContrasena.getPassword());
-                if(!contrasena.equals(ConfirmacionContrasena)){
-                    JOptionPane.showMessageDialog(Registro.this, "Las contraseñas ingresadas no coinciden");
-                    return;
-                }
+                Usuarios usuario = new Usuarios();
                 usuario.setNombre(nombre);
                 usuario.setApellido(Apellido);
                 usuario.setUsuario(nombreUsuario);
                 usuario.setContrasena(contrasena);
 
-                boolean RegistroExitoso=usuarioService.RegistrarUsuario(usuario);
-                if (RegistroExitoso){
-                    JOptionPane.showConfirmDialog(null, "¡ Se ha registrado con éxito");
+                try {
+                    usuarioService.RegistrarUsuario(usuario, ConfirmacionContrasena);
+                    JOptionPane.showMessageDialog(Registro.this, "¡Se ha registrado con éxito!");
                     dispose();
-                    // Vuelve a la pantalla de login (Opción 1: Reabrir)
-                    SwingUtilities.invokeLater(() -> {
-                        new Login().setVisible(true);
-                    });
+                    SwingUtilities.invokeLater(() -> new Login().setVisible(true));
+                } catch (IllegalArgumentException ex) {
+                    JOptionPane.showMessageDialog(
+                            Registro.this, ex.getMessage(), "Datos inválidos", JOptionPane.ERROR_MESSAGE);
+                } catch (java.sql.SQLException ex) {
+                    JOptionPane.showMessageDialog(
+                            Registro.this,
+                            "No se pudo registrar el usuario: " + ex.getMessage(),
+                            "Error de base de datos",
+                            JOptionPane.ERROR_MESSAGE);
+                } catch (RuntimeException ex) {
+                    JOptionPane.showMessageDialog(
+                            Registro.this,
+                            "No se pudo registrar el usuario: " + ex.getMessage(),
+                            "Error",
+                            JOptionPane.ERROR_MESSAGE);
                 }
 
 
