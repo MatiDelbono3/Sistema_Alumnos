@@ -50,6 +50,11 @@ public class Login extends javax.swing.JFrame {
 
         JTextField UserTxt=new JTextField(10);
         JPasswordField PassTxt=new JPasswordField(10);
+        char caracterOculto = PassTxt.getEchoChar();
+        JCheckBox mostrarContrasena = new JCheckBox("Mostrar contraseña");
+        mostrarContrasena.setOpaque(false);
+        mostrarContrasena.addActionListener(event ->
+                PassTxt.setEchoChar(mostrarContrasena.isSelected() ? (char) 0 : caracterOculto));
 
         //botones
         JButton botonIngreso=new JButton("Ingresa");
@@ -92,6 +97,7 @@ public class Login extends javax.swing.JFrame {
         panel.add(UserTxt);
         panel.add(labelPassword);
         panel.add(PassTxt);
+        panel.add(mostrarContrasena);
         panel.add(botonIngreso);
         panel.add(botonCierre);
         panel.add(labelImagen, BorderLayout.NORTH);
