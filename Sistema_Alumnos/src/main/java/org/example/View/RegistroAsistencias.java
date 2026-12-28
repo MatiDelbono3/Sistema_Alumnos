@@ -14,6 +14,7 @@ import java.awt.*;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
@@ -178,8 +179,12 @@ public class RegistroAsistencias extends JFrame {
 
         botonBuscarId.addActionListener(event -> ejecutarAccion(
                 "No se pudo buscar la asistencia",
-                () -> mostrarEnFormulario(asistenciaService.BuscarAsistenciaPorId(
-                        asistenciaABuscarTxt.getText().trim()))));
+                () -> {
+                    Asistencias asistencia = asistenciaService.BuscarAsistenciaPorId(
+                            asistenciaABuscarTxt.getText().trim());
+                    tablaAsistencias.clearSelection();
+                    cargarTabla(Collections.singletonList(asistencia));
+                }));
 
         botonEliminar.addActionListener(event -> ejecutarAccion(
                 "No se pudo eliminar la asistencia",
