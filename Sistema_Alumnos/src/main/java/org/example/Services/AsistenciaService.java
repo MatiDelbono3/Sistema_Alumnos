@@ -2,20 +2,25 @@ package org.example.Services;
 
 import org.example.DTO.Asistencias;
 import org.example.Enums.EstadoAsistencia;
+import org.example.Enums.EstadoInscripcion;
 import org.example.Repositories.AlumnoDAO;
 import org.example.Repositories.AsistenciaDAO;
 import org.example.Repositories.CursoDAO;
+import org.example.Repositories.InscripcionDAO;
 
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
+import java.util.stream.Collectors;
 
 public class AsistenciaService {
     private final AsistenciaDAO asistenciaDAO = new AsistenciaDAO();
     private final AlumnoDAO alumnoDAO = new AlumnoDAO();
     private final CursoDAO cursoDAO = new CursoDAO();
+    private final InscripcionDAO inscripcionDAO = new InscripcionDAO();
 
     public boolean CrearAsistencia(String idCurso, String idAlumno, String fecha, String estado)
             throws SQLException {
@@ -39,6 +44,7 @@ public class AsistenciaService {
         if (!cursoDAO.existeCurso(asistencia.getIdCurso())) {
             throw new IllegalArgumentException("El curso no existe.");
         }
+        validarInscripcionActiva(asistencia);
         if (asistenciaDAO.existeAsistencia(
                 asistencia.getIdAlumno(),
                 asistencia.getIdCurso(),
@@ -64,6 +70,7 @@ public class AsistenciaService {
         if (!cursoDAO.existeCurso(asistencia.getIdCurso())) {
             throw new IllegalArgumentException("El curso no existe.");
         }
+        validarInscripcionActiva(asistencia);
         if (asistenciaDAO.existeOtraAsistencia(
                 asistencia.getIdAlumno(), asistencia.getIdCurso(), asistencia.getFecha(), id)) {
             throw new IllegalArgumentException("Ya existe otra asistencia para este alumno, curso y fecha.");
@@ -139,6 +146,10 @@ public class AsistenciaService {
         return asistenciaDAO.ListarAsistencias();
     }
 
+    public int normalizarEstadosAnteriores() throws SQLException {
+        return asistenciaDAO.normalizarEstadosConocidos();
+    }
+
     public Asistencias BuscarPorId(int id) throws SQLException {
         return BuscarAsistenciaPorId(id);
     }
@@ -173,6 +184,24 @@ public class AsistenciaService {
             throw new IllegalArgumentException("Seleccione un estado: Presente, Ausente o Justificada.");
         }
         asistencia.setEstado(estado.getValor());
+    }
+
+    private void validarInscripcionActiva(Asistencias asistencia) throws SQLException {
+        boolean inscripto = inscripcionDAO.estaInscripto(
+                Integer.parseInt(asistencia.getIdAlumno()),
+                Integer.parseInt(asistencia.getIdCurso()),
+                estadosQueOcupanCupo());
+        if (!inscripto) {
+            throw new IllegalArgumentException(
+                    "El alumno no tiene una inscripción vigente en el curso seleccionado.");
+        }
+    }
+
+    private List<String> estadosQueOcupanCupo() {
+        return Arrays.stream(EstadoInscripcion.values())
+                .filter(EstadoInscripcion::ocupaCupo)
+                .map(EstadoInscripcion::getValor)
+                .collect(Collectors.toList());
     }
 
     private String normalizarFiltroId(String valor, String entidad) {

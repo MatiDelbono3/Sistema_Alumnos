@@ -1,6 +1,7 @@
 package org.example.Repositories;
 import org.example.Connections.Connections;
 import org.example.DTO.Asistencias;
+import org.example.Enums.EstadoAsistencia;
 
 import java.sql.*;
 import java.time.LocalDate;
@@ -9,6 +10,24 @@ import java.util.List;
 
 public class AsistenciaDAO {
     private final Connections cn=new Connections();
+
+    public int normalizarEstadosConocidos() throws SQLException {
+        String sql = "UPDATE asistencias SET estado = CASE LOWER(TRIM(estado)) "
+                + "WHEN 'presente' THEN ? WHEN 'ausente' THEN ? WHEN 'justificada' THEN ? END "
+                + "WHERE LOWER(TRIM(estado)) IN ('presente', 'ausente', 'justificada') "
+                + "AND CAST(TRIM(estado) AS BINARY) NOT IN "
+                + "(CAST(? AS BINARY), CAST(? AS BINARY), CAST(? AS BINARY))";
+        try (Connection conexion = cn.Connect();
+             PreparedStatement statement = conexion.prepareStatement(sql)) {
+            statement.setString(1, EstadoAsistencia.PRESENTE.getValor());
+            statement.setString(2, EstadoAsistencia.AUSENTE.getValor());
+            statement.setString(3, EstadoAsistencia.JUSTIFICADA.getValor());
+            statement.setString(4, EstadoAsistencia.PRESENTE.getValor());
+            statement.setString(5, EstadoAsistencia.AUSENTE.getValor());
+            statement.setString(6, EstadoAsistencia.JUSTIFICADA.getValor());
+            return statement.executeUpdate();
+        }
+    }
 public boolean CrearAsistencia(Asistencias asistencia) throws SQLException {
     String Sql="Insert into asistencias (alumno_id, curso_id, fecha, estado) VALUES (?, ?, ?, ?)";
     try (Connection conexion=cn.Connect();
@@ -103,7 +122,9 @@ public boolean CrearAsistencia(Asistencias asistencia) throws SQLException {
         asistencia.setIdAlumno(rs.getString("alumno_id"));
         asistencia.setIdCurso(rs.getString("curso_id"));
         asistencia.setFecha(rs.getDate("fecha").toLocalDate());
-        asistencia.setEstado(rs.getString("estado"));
+        String estado = rs.getString("estado");
+        EstadoAsistencia estadoConocido = EstadoAsistencia.desdeValor(estado);
+        asistencia.setEstado(estadoConocido == null ? estado : estadoConocido.getValor());
         return asistencia;
     }
 

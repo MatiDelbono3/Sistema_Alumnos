@@ -22,7 +22,7 @@ public class RegistroAsistencias extends JFrame {
     private final AlumnoService alumnoService = new AlumnoService();
     private final CursoService cursoService = new CursoService();
     private final DefaultTableModel modeloAsistencias = new DefaultTableModel(
-            new String[]{"ID", "Alumno", "Curso", "Fecha", "Estado"}, 0) {
+            new String[]{"ID", "Alumno", "Curso", "Fecha", "Estado", "Alumno ID", "Curso ID"}, 0) {
         @Override
         public boolean isCellEditable(int row, int column) {
             return false;
@@ -120,6 +120,7 @@ public class RegistroAsistencias extends JFrame {
         JButton botonFiltrar = crearBoton("Filtrar asistencias");
         JButton botonMostrarTodas = crearBoton("Mostrar todas");
         JButton botonCalcularPorcentaje = crearBoton("Calcular porcentaje");
+        JButton botonNormalizarEstados = crearBoton("Actualizar estados antiguos");
         agregarCampo(panelFiltros, "Alumno (opcional):", alumnoFiltroCombo);
         agregarCampo(panelFiltros, "Curso (opcional):", cursoFiltroCombo);
         agregarCampo(panelFiltros, "Fecha (opcional, YYYY-MM-DD):", fechaFiltroTxt);
@@ -127,6 +128,8 @@ public class RegistroAsistencias extends JFrame {
         panelFiltros.add(botonMostrarTodas);
         panelFiltros.add(botonCalcularPorcentaje);
         panelFiltros.add(porcentajeLabel);
+        panelFiltros.add(botonNormalizarEstados);
+        panelFiltros.add(new JLabel());
 
         panelSuperior.add(panelRegistro, BorderLayout.NORTH);
         panelSuperior.add(panelFiltros, BorderLayout.CENTER);
@@ -137,6 +140,8 @@ public class RegistroAsistencias extends JFrame {
         tablaAsistencias.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         tablaAsistencias.setFillsViewportHeight(true);
         tablaAsistencias.setAutoCreateRowSorter(true);
+        ocultarColumna("Alumno ID");
+        ocultarColumna("Curso ID");
         panelTabla.add(new JScrollPane(tablaAsistencias), BorderLayout.CENTER);
 
         add(panelSuperior, BorderLayout.NORTH);
@@ -221,6 +226,16 @@ public class RegistroAsistencias extends JFrame {
                     double porcentaje = asistenciaService.calcularPorcentajeAsistencia(idAlumno, idCurso);
                     porcentajeLabel.setText(String.format(Locale.ROOT, "Porcentaje: %.2f%%", porcentaje));
                 }));
+
+        botonNormalizarEstados.addActionListener(event -> ejecutarAccion(
+                "No se pudieron actualizar los estados antiguos",
+                () -> {
+                    int filasActualizadas = asistenciaService.normalizarEstadosAnteriores();
+                    listarAsistencias();
+                    JOptionPane.showMessageDialog(
+                            this,
+                            "Se actualizaron " + filasActualizadas + " estados antiguos.");
+                }));
     }
 
     private Asistencias crearAsistenciaDesdeFormulario() {
@@ -250,11 +265,20 @@ public class RegistroAsistencias extends JFrame {
     private Asistencias asistenciaEnFila(int row) {
         Asistencias asistencia = new Asistencias();
         asistencia.setId(String.valueOf(modeloAsistencias.getValueAt(row, 0)));
-        asistencia.setIdAlumno(String.valueOf(modeloAsistencias.getValueAt(row, 1)));
-        asistencia.setIdCurso(String.valueOf(modeloAsistencias.getValueAt(row, 2)));
+        asistencia.setIdAlumno(String.valueOf(modeloAsistencias.getValueAt(row, 5)));
+        asistencia.setIdCurso(String.valueOf(modeloAsistencias.getValueAt(row, 6)));
         asistencia.setFecha(LocalDate.parse(String.valueOf(modeloAsistencias.getValueAt(row, 3))));
         asistencia.setEstado(String.valueOf(modeloAsistencias.getValueAt(row, 4)));
         return asistencia;
+    }
+
+    private void ocultarColumna(String nombre) {
+        for (int i = 0; i < tablaAsistencias.getColumnModel().getColumnCount(); i++) {
+            if (tablaAsistencias.getColumnModel().getColumn(i).getHeaderValue().equals(nombre)) {
+                tablaAsistencias.removeColumn(tablaAsistencias.getColumnModel().getColumn(i));
+                return;
+            }
+        }
     }
 
     private void mostrarEnFormulario(Asistencias asistencia) {
@@ -369,12 +393,24 @@ public class RegistroAsistencias extends JFrame {
     private void cargarTabla(List<Asistencias> asistencias) {
         modeloAsistencias.setRowCount(0);
         for (Asistencias asistencia : asistencias) {
+            String nombreAlumno = alumnos.stream()
+                    .filter(alumno -> alumno.getId().equals(asistencia.getIdAlumno()))
+                    .map(alumno -> alumno.getNombre() + " " + alumno.getApellido())
+                    .findFirst()
+                    .orElse("Alumno no encontrado (ID: " + asistencia.getIdAlumno() + ")");
+            String nombreCurso = cursos.stream()
+                    .filter(curso -> curso.getId().equals(asistencia.getIdCurso()))
+                    .map(Cursos::getNombre_curso)
+                    .findFirst()
+                    .orElse("Curso no encontrado (ID: " + asistencia.getIdCurso() + ")");
             modeloAsistencias.addRow(new Object[]{
                     asistencia.getId(),
-                    asistencia.getIdAlumno(),
-                    asistencia.getIdCurso(),
+                    nombreAlumno,
+                    nombreCurso,
                     asistencia.getFecha(),
-                    asistencia.getEstado()
+                    asistencia.getEstado(),
+                    asistencia.getIdAlumno(),
+                    asistencia.getIdCurso()
             });
         }
     }
