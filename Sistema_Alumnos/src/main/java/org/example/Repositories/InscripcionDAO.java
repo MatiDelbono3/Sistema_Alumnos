@@ -268,18 +268,12 @@ public int ContarAlumnosInscriptos(int idCurso, List<String> estados) throws SQL
     }
 
 
-    public boolean editarInscripcion(int idInscripcion, String estado, java.math.BigDecimal notaExamen)
-            throws SQLException {
-        String sql = "UPDATE inscripciones SET estado = ?, nota_examen = ? WHERE id = ?";
+    public boolean editarInscripcion(int idInscripcion, String estado) throws SQLException {
+        String sql = "UPDATE inscripciones SET estado = ? WHERE id = ?";
         try (Connection conexion= cn.Connect();
              PreparedStatement ps = (conexion.prepareStatement(sql))){
             ps.setString(1, estado);
-            if (notaExamen == null) {
-                ps.setNull(2, Types.DECIMAL);
-            } else {
-                ps.setBigDecimal(2, notaExamen);
-            }
-            ps.setInt(3, idInscripcion);
+            ps.setInt(2, idInscripcion);
             int filasAfectadas=ps.executeUpdate();
             return filasAfectadas > 0;
         }

@@ -79,7 +79,7 @@ public class InscripcionService {
         return inscripcion;
     }
 
-    public void editarInscripcion(Inscripciones inscripcion, String notaExamen) throws SQLException {
+    public void editarInscripcion(Inscripciones inscripcion) throws SQLException {
         if (inscripcion == null) {
             throw new IllegalArgumentException("Debe seleccionar una inscripción.");
         }
@@ -89,7 +89,6 @@ public class InscripcionService {
             throw new IllegalArgumentException("La inscripción no existe.");
         }
         EstadoInscripcion estado = validarEstado(inscripcion.getEstado());
-        BigDecimal nota = parseNotaExamen(notaExamen);
         EstadoInscripcion estadoAnterior = EstadoInscripcion.desdeValor(existente.getEstado());
         if (estado.ocupaCupo() && (estadoAnterior == null || !estadoAnterior.ocupaCupo())) {
             int idAlumno = validarId(existente.getId_Alumno(), "alumno");
@@ -108,8 +107,7 @@ public class InscripcionService {
             }
         }
         inscripcion.setEstado(estado.getValor());
-        inscripcion.setNotaExamen(nota);
-        if (!inscripcionDAO.editarInscripcion(id, inscripcion.getEstado(), nota)) {
+        if (!inscripcionDAO.editarInscripcion(id, inscripcion.getEstado())) {
             throw new IllegalStateException("No se pudo modificar la inscripción.");
         }
     }

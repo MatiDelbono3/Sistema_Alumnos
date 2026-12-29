@@ -35,8 +35,6 @@ public class RegistroInscripciones extends JFrame {
     private JComboBox<Alumnos> IdAlumnoTxt;
     private JComboBox<Cursos> IdCursoTxt;
     private JTextField FechaInscripcionTxt;
-    private JTextField NotaExamenTxt;
-    private JLabel labelNotaExamen;
     private JComboBox<EstadoInscripcion> EstadoCombo;
     private JTextField InscripcionAEliminarTxt;
     private JComboBox<EstadoInscripcion> NuevoEstadoCombo;
@@ -111,9 +109,6 @@ public class RegistroInscripciones extends JFrame {
         JLabel labelnuevoEstado=new JLabel("Nuevo estado");
         labelnuevoEstado.setFont(new Font("Arial", Font.BOLD, 14));
         labelnuevoEstado.setVisible(false);
-        labelNotaExamen = new JLabel("Nota del examen (opcional, 1 a 10)");
-        labelNotaExamen.setFont(new Font("Arial", Font.BOLD, 14));
-        labelNotaExamen.setVisible(false);
         JLabel labelInscripcionAEliminar=new JLabel("Inscripción a eliminar");
         labelInscripcionAEliminar.setFont(new Font("Arial", Font.BOLD, 14));
 
@@ -137,8 +132,6 @@ public class RegistroInscripciones extends JFrame {
         IdCursoTxt.setSelectedIndex(-1);
         configurarRenderizadores();
         FechaInscripcionTxt=new JTextField(10);
-        NotaExamenTxt = new JTextField(10);
-        NotaExamenTxt.setVisible(false);
         EstadoCombo = new JComboBox<>(EstadoInscripcion.values());
         EstadoCombo.setSelectedIndex(-1);
         NuevoEstadoCombo = new JComboBox<>(EstadoInscripcion.values());
@@ -223,8 +216,6 @@ public class RegistroInscripciones extends JFrame {
         PanelRegistro.add(EstadoCombo);
         PanelRegistro.add(labelnuevoEstado);
         PanelRegistro.add(NuevoEstadoCombo);
-        PanelRegistro.add(labelNotaExamen);
-        PanelRegistro.add(NotaExamenTxt);
         PanelRegistro.add(new JLabel("Buscar por"));
         PanelRegistro.add(comboBuscar);
         PanelRegistro.add(labelCursoABuscar);
@@ -325,16 +316,10 @@ public class RegistroInscripciones extends JFrame {
                             NuevoEstadoCombo.setSelectedItem(EstadoInscripcion.desdeValor(
                                     String.valueOf(ModeloInscripcion.getValueAt(FilaSeleccionada, 4))));
                         }
-                        if (ModeloInscripcion.getColumnCount() > 5) {
-                            Object nota = ModeloInscripcion.getValueAt(FilaSeleccionada, 5);
-                            NotaExamenTxt.setText(nota == null ? "" : nota.toString());
-                        }
                         idInsccripcionSeleccionada.setVisible(true);
                         labelIdInscripcion.setVisible(true);
                         labelnuevoEstado.setVisible(true);
                         NuevoEstadoCombo.setVisible(true);
-                        labelNotaExamen.setVisible(true);
-                        NotaExamenTxt.setVisible(true);
                         PanelRegistro.revalidate();
                         PanelRegistro.repaint();
 
@@ -345,8 +330,6 @@ public class RegistroInscripciones extends JFrame {
                         idInsccripcionSeleccionada.setVisible(false);
                         labelnuevoEstado.setVisible(false);
                         NuevoEstadoCombo.setVisible(false);
-                        labelNotaExamen.setVisible(false);
-                        NotaExamenTxt.setVisible(false);
                     }
                 } else {
                     InscripcionAEliminarTxt.setText("");
@@ -366,7 +349,7 @@ public class RegistroInscripciones extends JFrame {
                 }
                 inscripcion.setEstado(estadoSeleccionado(NuevoEstadoCombo));
                 try {
-                    IS.editarInscripcion(inscripcion, NotaExamenTxt.getText());
+                    IS.editarInscripcion(inscripcion);
                     JOptionPane.showMessageDialog(RegistroInscripciones.this, "Inscripción modificada con éxito");
                 } catch (IllegalArgumentException ex) {
                     JOptionPane.showMessageDialog(
@@ -612,7 +595,6 @@ private void cargarTabla(List<Inscripciones> lista) {
             FechaInscripcionTxt.setText("");
             EstadoCombo.setSelectedIndex(-1);
             NuevoEstadoCombo.setSelectedIndex(-1);
-            NotaExamenTxt.setText("");
 
             IdAlumnoTxt.setEnabled(true);
             IdCursoTxt.setEnabled(true);
@@ -620,8 +602,6 @@ private void cargarTabla(List<Inscripciones> lista) {
             EstadoCombo.setEnabled(true);
 
             NuevoEstadoCombo.setVisible(false);
-            labelNotaExamen.setVisible(false);
-            NotaExamenTxt.setVisible(false);
         }
 
 
