@@ -1,6 +1,7 @@
 package org.example.Services;
 
 import org.example.DTO.Asistencias;
+import org.example.DTO.PorcentajeAsistenciaAlumno;
 import org.example.Enums.EstadoAsistencia;
 import org.example.Enums.EstadoInscripcion;
 import org.example.Repositories.AlumnoDAO;
@@ -10,6 +11,7 @@ import org.example.Repositories.InscripcionDAO;
 
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.time.Year;
 import java.time.format.DateTimeParseException;
 import java.util.Arrays;
 import java.util.Date;
@@ -140,6 +142,29 @@ public class AsistenciaService {
         }
         int presentes = asistenciaDAO.contarAsistenciasPresentes(idAlumno, idCurso);
         return presentes * 100.0 / total;
+    }
+
+    public List<PorcentajeAsistenciaAlumno> reportePorcentajeAsistenciaCurso(String idCurso, int anio)
+            throws SQLException {
+        validarId(idCurso, "curso");
+        int cursoId = Integer.parseInt(idCurso);
+        if (!cursoDAO.existeCurso(String.valueOf(cursoId))) {
+            throw new IllegalArgumentException("El curso seleccionado no existe.");
+        }
+        Year cicloLectivo;
+        try {
+            cicloLectivo = Year.of(anio);
+        } catch (java.time.DateTimeException ex) {
+            throw new IllegalArgumentException("El año del ciclo lectivo no es válido.", ex);
+        }
+        LocalDate inicioCiclo = cicloLectivo.atDay(1);
+        LocalDate inicioSiguienteCiclo = inicioCiclo.plusYears(1);
+        return asistenciaDAO.listarPorcentajeAsistenciaPorCurso(
+                cursoId,
+                inicioCiclo,
+                inicioSiguienteCiclo,
+                EstadoInscripcion.PENDIENTE.getValor(),
+                EstadoInscripcion.ACTIVA.getValor());
     }
 
     public List<Asistencias> ListarAsistencias() throws SQLException {

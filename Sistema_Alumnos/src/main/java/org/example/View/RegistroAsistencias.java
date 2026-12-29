@@ -3,6 +3,7 @@ package org.example.View;
 import org.example.DTO.Alumnos;
 import org.example.DTO.Asistencias;
 import org.example.DTO.Cursos;
+import org.example.DTO.PorcentajeAsistenciaAlumno;
 import org.example.Enums.EstadoAsistencia;
 import org.example.Services.AlumnoService;
 import org.example.Services.AsistenciaService;
@@ -13,6 +14,7 @@ import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.time.Year;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -41,6 +43,7 @@ public class RegistroAsistencias extends JFrame {
     private JComboBox<EstadoAsistencia> estadoCombo;
     private JComboBox<Alumnos> alumnoFiltroCombo;
     private JComboBox<Cursos> cursoFiltroCombo;
+    private JComboBox<Cursos> cursoReporteCombo;
     private JTable tablaAsistencias;
 
     public RegistroAsistencias() {
@@ -121,7 +124,11 @@ public class RegistroAsistencias extends JFrame {
         JButton botonFiltrar = crearBoton("Filtrar asistencias");
         JButton botonMostrarTodas = crearBoton("Mostrar todas");
         JButton botonCalcularPorcentaje = crearBoton("Calcular porcentaje");
+        JButton botonReporteCurso = crearBoton("Porcentaje por curso");
         JButton botonNormalizarEstados = crearBoton("Actualizar estados antiguos");
+        cursoReporteCombo = new JComboBox<>(cursos.toArray(new Cursos[0]));
+        configurarRenderizadores(alumnoFiltroCombo, cursoReporteCombo);
+        cursoReporteCombo.setSelectedIndex(-1);
         agregarCampo(panelFiltros, "Alumno (opcional):", alumnoFiltroCombo);
         agregarCampo(panelFiltros, "Curso (opcional):", cursoFiltroCombo);
         agregarCampo(panelFiltros, "Fecha (opcional, YYYY-MM-DD):", fechaFiltroTxt);
@@ -129,6 +136,8 @@ public class RegistroAsistencias extends JFrame {
         panelFiltros.add(botonMostrarTodas);
         panelFiltros.add(botonCalcularPorcentaje);
         panelFiltros.add(porcentajeLabel);
+        agregarCampo(panelFiltros, "Curso para reporte anual:", cursoReporteCombo);
+        panelFiltros.add(botonReporteCurso);
         panelFiltros.add(botonNormalizarEstados);
         panelFiltros.add(new JLabel());
 
@@ -231,6 +240,10 @@ public class RegistroAsistencias extends JFrame {
                     double porcentaje = asistenciaService.calcularPorcentajeAsistencia(idAlumno, idCurso);
                     porcentajeLabel.setText(String.format(Locale.ROOT, "Porcentaje: %.2f%%", porcentaje));
                 }));
+
+        botonReporteCurso.addActionListener(event -> ejecutarAccion(
+                "No se pudo generar el reporte de asistencia",
+                () -> mostrarReportePorCurso(idDe(cursoReporteCombo.getSelectedItem()))));
 
         botonNormalizarEstados.addActionListener(event -> ejecutarAccion(
                 "No se pudieron actualizar los estados antiguos",
@@ -418,6 +431,51 @@ public class RegistroAsistencias extends JFrame {
                     asistencia.getIdCurso()
             });
         }
+    }
+
+    private void mostrarReportePorCurso(String idCurso) throws SQLException {
+        if (idCurso == null) {
+            throw new IllegalArgumentException("Seleccione un curso para generar el reporte.");
+        }
+        int anio = Year.now().getValue();
+        List<PorcentajeAsistenciaAlumno> reporte =
+                asistenciaService.reportePorcentajeAsistenciaCurso(idCurso, anio);
+        if (reporte.isEmpty()) {
+            JOptionPane.showMessageDialog(
+                    this,
+                    "El curso no tiene alumnos con inscripción pendiente o activa en el ciclo lectivo actual.",
+                    "Reporte de asistencia",
+                    JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+
+        DefaultTableModel modeloReporte = new DefaultTableModel(
+                new String[]{"ID alumno", "Alumno", "Asistencias registradas", "Presentes", "Porcentaje"}, 0) {
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return false;
+            }
+        };
+        for (PorcentajeAsistenciaAlumno alumno : reporte) {
+            modeloReporte.addRow(new Object[]{
+                    alumno.getIdAlumno(),
+                    alumno.getNombre() + " " + alumno.getApellido(),
+                    alumno.getTotalAsistencias(),
+                    alumno.getAsistenciasPresentes(),
+                    String.format(Locale.ROOT, "%.2f%%", alumno.getPorcentajeAsistencia())
+            });
+        }
+        JTable tablaReporte = new JTable(modeloReporte);
+        tablaReporte.setFillsViewportHeight(true);
+        tablaReporte.setAutoCreateRowSorter(true);
+        JScrollPane scrollPane = new JScrollPane(tablaReporte);
+        scrollPane.setPreferredSize(new Dimension(700, 300));
+        Cursos curso = (Cursos) cursoReporteCombo.getSelectedItem();
+        JOptionPane.showMessageDialog(
+                this,
+                scrollPane,
+                "Asistencia por alumno - " + curso.getNombre_curso() + " - Ciclo lectivo " + anio,
+                JOptionPane.INFORMATION_MESSAGE);
     }
 
     private void limpiarFiltros() {
