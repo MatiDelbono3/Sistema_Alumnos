@@ -1,6 +1,7 @@
 package org.example.Repositories;
 import org.example.Connections.Connections;
 import org.example.DTO.Asistencias;
+import org.example.DTO.PorcentajeAsistenciaAlumno;
 import org.example.Enums.EstadoAsistencia;
 
 import java.sql.*;
@@ -180,6 +181,42 @@ public boolean CrearAsistencia(Asistencias asistencia) throws SQLException {
         return contar("SELECT COUNT(*) FROM asistencias WHERE alumno_id = ? AND curso_id = ? "
                         + "AND LOWER(TRIM(estado)) = LOWER('Presente')",
                 idAlumno, idCurso);
+    }
+
+    public List<PorcentajeAsistenciaAlumno> listarPorcentajeAsistenciaPorCurso(
+            int idCurso, LocalDate inicio, LocalDate finExclusivo, String estadoPendiente, String estadoActivo)
+            throws SQLException {
+        String sql = "SELECT e.Id, e.Nombre, e.Apellido, COUNT(a.id) AS total_asistencias, "
+                + "SUM(CASE WHEN LOWER(TRIM(a.estado)) = 'presente' THEN 1 ELSE 0 END) "
+                + "AS asistencias_presentes "
+                + "FROM (SELECT DISTINCT estudiante_id FROM inscripciones "
+                + "WHERE curso_id = ? AND estado IN (?, ?)) i "
+                + "INNER JOIN estudiantes e ON e.Id = i.estudiante_id "
+                + "LEFT JOIN asistencias a ON a.alumno_id = e.Id AND a.curso_id = ? "
+                + "AND a.fecha >= ? AND a.fecha < ? "
+                + "GROUP BY e.Id, e.Nombre, e.Apellido "
+                + "ORDER BY e.Apellido, e.Nombre, e.Id";
+        List<PorcentajeAsistenciaAlumno> resultados = new ArrayList<>();
+        try (Connection conexion = cn.Connect();
+             PreparedStatement statement = conexion.prepareStatement(sql)) {
+            statement.setInt(1, idCurso);
+            statement.setString(2, estadoPendiente);
+            statement.setString(3, estadoActivo);
+            statement.setInt(4, idCurso);
+            statement.setDate(5, Date.valueOf(inicio));
+            statement.setDate(6, Date.valueOf(finExclusivo));
+            try (ResultSet rs = statement.executeQuery()) {
+                while (rs.next()) {
+                    resultados.add(new PorcentajeAsistenciaAlumno(
+                            rs.getString("Id"),
+                            rs.getString("Nombre"),
+                            rs.getString("Apellido"),
+                            rs.getInt("total_asistencias"),
+                            rs.getInt("asistencias_presentes")));
+                }
+            }
+        }
+        return resultados;
     }
 
     private int contar(String sql, String idAlumno, String idCurso) throws SQLException {
